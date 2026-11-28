@@ -99,11 +99,14 @@ async function buildDirectoryTree(
     const fullPath = currentPath ? `${currentPath}/${name}` : name;
 
     if (handle.kind === "directory") {
-      const nested = await buildDirectoryTree(handle, fullPath);
+      const nested = await buildDirectoryTree(
+        handle as FileSystemDirectoryHandle,
+        fullPath
+      );
       children.push(nested.tree);
       files.push(...nested.files);
     } else {
-      const file = await handle.getFile();
+      const file = await (handle as FileSystemFileHandle).getFile();
       children.push({
         id: fullPath,
         kind: "file",

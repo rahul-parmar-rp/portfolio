@@ -30,18 +30,20 @@ While ESLint lacks built-in dynamic rules, you can approximate the behavior with
 1. Use ESLint’s overrides Configuration
    ESLint allows you to define rules specifically for certain files or folders using the overrides field in your config file (e.g., .eslintrc.json or .eslintrc.js):
 
-json
+```json
 {
-"overrides": [
-{
-"files": ["src/new-files/**/*.js"],
-"rules": {
-"no-console": "error",
-"strict": ["error", "global"]
+  "overrides": [
+    {
+      "files": ["src/new-files/**/*.js"],
+      "rules": {
+        "no-console": "error",
+        "strict": ["error", "global"]
+      }
+    }
+  ]
 }
-}
-]
-}
+```
+
 By organizing newly created files into a designated directory or naming pattern, you can apply stricter or additional rules selectively.
 
 2. Editor or IDE Integration
@@ -57,12 +59,13 @@ Manually enable/disable certain rules during development.
 4. Running ESLint on Selected Files
    Instead of linting the whole codebase, you can call ESLint from command line or your npm scripts targeting specific files:
 
-bash
-eslint src/new-files/\*_/_.js
+```bash
+eslint src/new-files/**/*.js
 
 # or only lint staged files
-
 lint-staged
+```
+
 This approach gives you control over what gets linted with which rules.
 
 Summary
