@@ -10,7 +10,7 @@ slug: /git/rebase-change-authors
 A common push failure looks like this:
 
 ```text
-ERROR: Permission to rahul-parmar-rp/portfolio.git denied to REDACTED.
+ERROR: Permission to rahul-parmar-rp/portfolio.git denied to your-work-account.
 ```
 
 The root cause is usually that Git is authenticating as one account while the repository belongs to another.
