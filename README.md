@@ -38,13 +38,19 @@ portfolio/
   scripts/
     repos/                 # GitHub repo-management scripts + data (see below)
   tools/                   # misc local utilities (ollama-chat, shell helpers)
-  workspace/               # experiments, POCs, and the one real git submodule
-    projects/              # twitter-poster, app-ideas, ollama tests, etc.
+  workspace/               # experiments and POCs, and the one real git submodule
+    projects/              # twitter-poster, ollama tests, agentic-loop, etc.
     chrome-extensions/     # browser extension prototypes
     mobile/ vscode-extensions/ local-ai-ml-lab/
     git-submodules-example-repo/   # real git submodule
   .github/workflows/       # CI: build, dev-journal-pages, daily-tweet, medium-post
 ```
+
+**Where new work goes** — each kind of thing has one canonical home (portfolio
+app in `src/app/`, shared API modules in `lib/`, public docs/demos in
+`docs/dev-journal/`, repo scripts in `scripts/`, local utilities in `tools/`,
+experiments in `workspace/projects/`). The full rules — one source per concept,
+no duplicate copies — are in [`AGENTS.md`](AGENTS.md#repository-organization-where-things-live).
 
 ---
 
