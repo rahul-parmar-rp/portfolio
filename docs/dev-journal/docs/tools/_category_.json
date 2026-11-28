@@ -1,0 +1,9 @@
+{
+  "label": "Labs & Demos",
+  "position": 7,
+  "link": {
+    "type": "generated-index",
+    "title": "Labs & Demos",
+    "description": "Interactive, browser-only tools and experiments. Everything runs client-side with no backend or cloud calls."
+  }
+}

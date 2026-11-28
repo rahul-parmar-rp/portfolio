@@ -110,8 +110,6 @@ const config: Config = {
   ],
 
   themeConfig: {
-    // Replace with your project's social card
-    image: "img/docusaurus-social-card.jpg",
     colorMode: {
       respectPrefersColorScheme: true,
     },
@@ -152,16 +150,8 @@ const config: Config = {
           title: "Community",
           items: [
             {
-              label: "Stack Overflow",
+              label: "Discussions",
               href: "https://github.com/rahul-parmar-rp/portfolio/discussions",
-            },
-            {
-              label: "Discord",
-              href: "https://discord.com",
-            },
-            {
-              label: "X",
-              href: "https://x.com",
             },
           ],
         },
