@@ -19,6 +19,29 @@ Purpose
 - Short, machine-readable instructions to help AI coding agents become productive in this repository.
 - Minimal guidance: what to run, where to look, and notable project conventions or pitfalls.
 
+Two apps — decide WHERE to build before writing any code
+
+This repo hosts two separate apps. The most common and most painful mistake is
+building a feature in the wrong one. Before creating files, pick the target app:
+
+- Next.js app (`src/app/`) — the personal portfolio/CV, polished technical
+  articles, and ANYTHING that needs a server: API routes, Ollama/Twitter calls,
+  dynamic OG images, RSS, the future automated-blog pipeline. Deployed to Vercel.
+- Docusaurus (`docs/dev-journal/`) — the dev journal / lab notebook: documented
+  experiments with explanations, notes, app ideas, and browser-only interactive
+  demos. It is a STATIC site on GitHub Pages: no server, no API routes possible.
+
+Decision rule (apply first, every time):
+
+- Needs a server/API, or is a polished portfolio article → Next.js (`src/app/`).
+- A documented experiment, note, app idea, or client-only demo → Docusaurus
+  (`docs/dev-journal/`).
+- Blog posts: dated experiment logs → `docs/dev-journal/blog/`; polished personal
+  articles (and future pipeline output) → `src/app/blog/`. Never post the same
+  content in both.
+- Share logic through one module; do not copy a feature between the two apps.
+- If you cannot tell which app a request belongs to, ASK before creating files.
+
 Quick commands (use pnpm)
 
 - Start app dev server: pnpm dev

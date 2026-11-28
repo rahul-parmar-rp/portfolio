@@ -182,12 +182,33 @@ Convenience scripts: `pnpm submodule:example:status|commit|push` and
 
 ---
 
+## Which app should I build in?
+
+**Decision: keep both apps, with non-overlapping roles.** They are not
+redundant — the Next.js app has a server, Docusaurus is static.
+
+| | **Next.js** (`src/app/`) | **Docusaurus** (`docs/dev-journal/`) |
+| --- | --- | --- |
+| Role | Front door: portfolio/CV + published work | Lab notebook: documented experiments |
+| Build here when it... | needs a server/API (Ollama, Twitter, dynamic OG), or is a polished article | is a documented experiment, note, app idea, or browser-only demo |
+| Blog | polished personal articles + future automated pipeline | dated experiment / journal logs |
+| Hosting | Vercel (server) | GitHub Pages (static — no API routes) |
+
+Rule of thumb: **needs a server or is a polished article → Next.js; everything
+else (experiments, notes, client-only demos) → Docusaurus.** Keep one copy of
+each piece of content, and share logic through a single module rather than
+duplicating a feature across both apps. The same guidance is in
+[`AGENTS.md`](AGENTS.md) so agents pick the right app by default.
+
 ## Project / workspace policy
 
 Decisions that keep this hub lean:
 
 - **Keep one hub repo.** Next.js app + Docusaurus journal live here; a fresh
   machine needs a single clone.
+- **Keep both apps, split by role** (see "Which app should I build in?" above):
+  Next.js for server-powered features and polished articles, Docusaurus for
+  documented experiments and client-only demos.
 - **Submodules only for active work** — a project that is used regularly, is
   revenue-relevant, or is on the current roadmap. Archival/reference repos stay
   in `scripts/repos/repos.json`, not as submodules.
