@@ -1,288 +1,211 @@
-# Portfolio Blog Starter
+# Portfolio Hub
 
 [![Build Status](https://github.com/rahul-parmar-rp/portfolio/actions/workflows/build.yml/badge.svg)](https://github.com/rahul-parmar-rp/portfolio/actions/workflows/build.yml)
 
-This is a porfolio site template complete with a blog. Includes:
+A single repository that acts as a **hub** for a personal portfolio, a public
+dev journal, and the scripts/experiments that support them.
 
-- MDX and Markdown support
-- Optimized for SEO (sitemap, robots, JSON-LD schema)
-- RSS Feed
-- Dynamic OG images
-- Syntax highlighting
-- Tailwind v4
-- Vercel Speed Insights / Web Analytics
-- Geist font
+This README is the one central document for the whole repo. It replaces the
+earlier scattered `PLAN.md`, `CLEANUP.md`, and `PROJECT_PORTFOLIO_DECISION.md`.
 
-## Architecture
+---
 
-This repo is a hub containing **two independent web apps** plus tooling and
-experiments:
+## What's inside
 
-| Surface             | Location                                 | Purpose                                                                                                |
-| ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Surface             | Location                                 | Purpose                                                                                     |
+| ------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------- |
 | **Next.js app**     | `src/` (root `package.json`)             | Personal portfolio, CV, curated blog posts, and interactive tools (`/twitter-poster`, `/ipo-planner`). |
-| **Docusaurus site** | `docs/dev-journal/` (own `package.json`) | Public dev journal: knowledge base, app ideas, and interactive demos. Deployed to GitHub Pages.        |
+| **Docusaurus site** | `docs/dev-journal/` (own `package.json`) | Public dev journal: knowledge base, app ideas, and interactive demos. Deployed to GitHub Pages. |
 
-Supporting folders:
+The two apps are **independent** (separate `package.json` / build), kept in one
+repo so a new machine needs only one clone.
 
-- `tools/` / `workspace/projects/twitter-poster/` — scripts (AI tweet posting, repo utilities).
-- `workspace/` — experiments and the one real git submodule (`git-submodules-example-repo`).
-- `lib/` — shared modules used by the Next.js API routes (`ollama.ts`, `twitter.ts`).
+The Next.js app is built on the Vercel portfolio blog starter: MDX/Markdown,
+SEO (sitemap, robots, JSON-LD), RSS, dynamic OG images, syntax highlighting,
+Tailwind v4, Vercel Analytics, and the Geist font.
 
-Related planning/decision docs: [`PLAN.md`](PLAN.md),
-[`PROJECT_PORTFOLIO_DECISION.md`](PROJECT_PORTFOLIO_DECISION.md),
-[`CLEANUP.md`](CLEANUP.md).
+---
 
-## Common PNPM Commands
+## Repository structure
 
-Run these from the repo root.
+```text
+portfolio/
+  src/                     # Next.js app (App Router)
+    app/                   # pages, API routes, components
+  lib/                     # shared modules for the Next.js API (ollama.ts, twitter.ts)
+  docs/
+    dev-journal/           # standalone Docusaurus site (GitHub Pages)
+  scripts/
+    repos/                 # GitHub repo-management scripts + data (see below)
+  tools/                   # misc local utilities (ollama-chat, shell helpers)
+  workspace/               # experiments, POCs, and the one real git submodule
+    projects/              # twitter-poster, app-ideas, ollama tests, etc.
+    chrome-extensions/     # browser extension prototypes
+    mobile/ vscode-extensions/ local-ai-ml-lab/
+    git-submodules-example-repo/   # real git submodule
+  .github/workflows/       # CI: build, dev-journal-pages, daily-tweet, medium-post
+```
+
+---
+
+## Getting started
+
+Requires [pnpm](https://pnpm.io/installation) (see `packageManager` in
+`package.json`) and Node `>=20` (see `.nvmrc`).
 
 ```bash
-pnpm dev             # start the main Next.js app
-pnpm build           # build the main Next.js app
+pnpm install
+```
+
+### Common commands (run from the repo root)
+
+```bash
+# Next.js app
+pnpm dev             # start the portfolio app (http://localhost:3000)
+pnpm build           # typecheck + lint + production build
 pnpm lint            # lint the root app
 pnpm typecheck       # type-check the root app
 
-pnpm docs:dev        # start the Docusaurus dev journal
-pnpm docs:build      # build the Docusaurus site
-pnpm docs:serve      # serve the built Docusaurus site
-pnpm docs:typecheck  # type-check the Docusaurus project
+# Docusaurus dev journal
+pnpm docs:dev        # start the dev journal
+pnpm docs:build      # build the dev journal
+pnpm docs:serve      # serve the built dev journal
+pnpm docs:typecheck  # type-check the dev journal
 
-pnpm submodule:status          # list tracked submodules and their current commits
-pnpm submodule:init            # initialize and fetch submodules after clone
-pnpm submodule:sync            # sync submodule URLs from .gitmodules
-pnpm submodule:example:status  # show status for workspace/git-submodules-example-repo
-pnpm submodule:example:commit  # commit changes inside the example submodule, pass MSG='...'
-pnpm submodule:example:push    # push the example submodule repo to its own remote
-pnpm submodule:parent:stage    # stage the parent repo's submodule pointer and .gitmodules
-pnpm submodule:parent:commit   # commit the parent repo change, pass MSG='...'
-pnpm submodule:parent:push     # push the parent repo
+# Repo-management scripts (see below)
+pnpm setup:repos:all # clone the core repos listed in scripts/repos/setup.sh
+pnpm repos:fetch     # export your GitHub repos to scripts/repos/repos.json
+pnpm repos:prepare   # add a kebab-case "renameWith" field to each repo
+pnpm repos:rename:dry# preview renames (no changes)
+pnpm repos:rename    # rename GitHub repos via gh CLI
+
+# Submodules
+pnpm submodule:init  # initialize + fetch submodules after clone
+pnpm submodule:status
+pnpm submodule:sync
 ```
 
-## Submodule Workflow
+---
 
-This repo now includes a real Git submodule at [workspace/git-submodules-example-repo](workspace/git-submodules-example-repo).
+## Repo-management scripts (`scripts/repos/`)
 
-### How the submodule was created
+Small utilities for bulk-managing GitHub repositories. All read/write
+`scripts/repos/repos.json` (resolved relative to the script, so they work from
+any working directory).
 
-From inside the child folder, a standalone repo was initialized and pushed to GitHub:
+| File                          | Purpose                                                            |
+| ----------------------------- | ----------------------------------------------------------------- |
+| `setup.sh`                    | Clone the core repos for a fresh machine.                         |
+| `rename-repos-create-json.js` | Read `repos.json` and add a normalized kebab-case `renameWith`.   |
+| `rename-repos.mjs`            | Rename repos on GitHub using `gh repo rename` (supports `--dry-run`). |
+| `repos.json`                  | Generated snapshot of your repos (input/output for the scripts).  |
+
+Typical flow:
 
 ```bash
-cd workspace/git-submodules-example-repo
-git init -b main
-git add README.md PLAN.md
-git commit -m "Initial commit"
-gh repo create rahul-parmar-rp/git-submodules-example-repo --public --source=. --remote=origin --push
+pnpm repos:fetch      # 1. snapshot repos -> scripts/repos/repos.json
+pnpm repos:prepare    # 2. compute renameWith names
+pnpm repos:rename:dry # 3. review what would change
+pnpm repos:rename     # 4. apply
 ```
 
-Then, from the parent repo root, that GitHub repo was linked back in as a real submodule:
+---
 
-```bash
-git submodule add https://github.com/rahul-parmar-rp/git-submodules-example-repo.git workspace/git-submodules-example-repo
-git commit -m "Add git-submodules-example-repo submodule"
-```
+## Twitter poster
 
-### How to link a repo to the parent folder as a submodule
+The Next.js app includes a Twitter posting tool that uses a local Ollama LLM to
+draft tweets and posts them via the Twitter API v2.
 
-Use this pattern from the parent repo root:
+1. **Ollama (macOS):**
+
+   ```bash
+   curl -fsSL https://ollama.ai/install.sh | sh
+   ollama pull llama3
+   ollama serve
+   ```
+
+2. **Configure credentials:**
+
+   ```bash
+   cp .env.example .env.local
+   ```
+
+   Add your Twitter API credentials to `.env.local`:
+   `TWITTER_API_KEY`, `TWITTER_API_SECRET`, `TWITTER_ACCESS_TOKEN`,
+   `TWITTER_ACCESS_SECRET` (from <https://developer.twitter.com/>).
+
+3. **Run:** `pnpm dev`, then open <http://localhost:3000/twitter-poster>.
+   - Single tweet: enter a topic -> generate -> edit -> post.
+   - Bulk: upload a CSV (`tweet,url,hashtags`) to post with rate limiting. A
+     sample lives at `workspace/projects/twitter-poster/test-tweets.csv`.
+
+Related standalone scripts live in `workspace/projects/twitter-poster/scripts/`
+and are wired to `pnpm twitter:post-time`, `twitter:post-csv`, and `tweet-date`.
+
+---
+
+## Git submodule workflow
+
+The repo includes one real submodule at
+[`workspace/git-submodules-example-repo`](workspace/git-submodules-example-repo).
+
+Add a repo as a submodule from the repo root:
 
 ```bash
 git submodule add <repo-url> workspace/<folder-name>
 git commit -m "Add <folder-name> submodule"
 ```
 
-This creates or updates [.gitmodules](.gitmodules) and records a submodule pointer in the parent repository.
-
-### How to commit submodule changes correctly
-
-There are always two commits in a normal submodule workflow.
-
-First commit inside the submodule itself:
+Changing files **inside** a submodule needs two commits — one in the child repo,
+one in the parent to record the new pointer:
 
 ```bash
-cd workspace/git-submodules-example-repo
-git add -A
-git commit -m "Your child repo change"
-git push
-```
+# inside the submodule
+git -C workspace/git-submodules-example-repo add -A
+git -C workspace/git-submodules-example-repo commit -m "child change"
+git -C workspace/git-submodules-example-repo push
 
-Then record the new submodule commit in the parent repo:
-
-```bash
-cd /path/to/portfolio
+# then in the parent repo
 git add workspace/git-submodules-example-repo .gitmodules
-git commit -m "Update git-submodules-example-repo pointer"
+git commit -m "Update submodule pointer"
 git push
 ```
 
-### Using the root package scripts
+Convenience scripts: `pnpm submodule:example:status|commit|push` and
+`pnpm submodule:parent:stage|commit|push` (pass `MSG="..."` for commit scripts).
 
-Example child repo workflow:
+---
 
-```bash
-pnpm submodule:example:status
-pnpm submodule:example:commit -- MSG="Update child repo files"
-pnpm submodule:example:push
-```
+## Project / workspace policy
 
-Then update the parent repo:
+Decisions that keep this hub lean:
 
-```bash
-pnpm submodule:parent:stage
-pnpm submodule:parent:commit -- MSG="Update submodule pointer"
-pnpm submodule:parent:push
-```
+- **Keep one hub repo.** Next.js app + Docusaurus journal live here; a fresh
+  machine needs a single clone.
+- **Submodules only for active work** — a project that is used regularly, is
+  revenue-relevant, or is on the current roadmap. Archival/reference repos stay
+  in `scripts/repos/repos.json`, not as submodules.
+- **Triage old repos** instead of reviving everything: keep & modernize the
+  high-signal ones, freeze & document the rest, archive the low-value ones.
 
-### Important rule
+---
 
-If you change files inside a submodule, pushing the child repo is not enough. The parent repo must also commit the updated submodule pointer, otherwise other clones of the parent repo will still reference the old child commit.
+## Deployment
 
-## Chrome Extension: Full URL Bar Overlay
+- **Next.js app** — deploy to [Vercel](https://vercel.com/templates). Live demo:
+  <https://portfolio-blog-starter.vercel.app>.
+- **Docusaurus dev journal** — auto-deployed to GitHub Pages via
+  `.github/workflows/dev-journal-pages.yml` at
+  `https://rahul-parmar-rp.github.io/portfolio/`.
 
-A simple Chrome extension that shows the full current page URL in a movable, copyable overlay.
+---
 
-See setup and usage docs in [chrome-extension/README.md](chrome-extension/README.md).
+## Maintenance notes
 
-## Twitter Poster MVP with AI
-
-This project also includes a Twitter posting MVP that uses Ollama (local LLM) to generate tweets and posts them to Twitter via API.
-
-### Quick Start
-
-1. **Install dependencies**
-
-   ```bash
-   pnpm install
-   ```
-
-2. **Set up Ollama**
-
-   ```bash
-   # Install Ollama (macOS)
-   curl -fsSL https://ollama.ai/install.sh | sh
-
-   # Pull llama3 model
-   ollama pull llama3
-
-   # Start Ollama server
-   ollama serve
-   ```
-
-3. **Configure environment**
-
-   ```bash
-   # Copy environment template
-   cp .env.example .env.local
-
-   # Edit .env.local and add your Twitter API credentials
-   # You need API Key, API Secret, Access Token, and Access Secret
-   ```
-
-4. **Run the application**
-
-   ```bash
-   pnpm dev
-   ```
-
-5. **Use the Twitter Poster**
-   - Open http://localhost:3000/twitter-poster
-   - **Single Tweet**: Enter topic → Generate → Edit → Post
-   - **Bulk CSV**: Upload CSV file → Post all tweets with rate limiting
-
-### Twitter API Setup
-
-1. Go to https://developer.twitter.com/
-2. Create a new app or use existing one
-3. Go to \"Keys and tokens\" tab
-4. Copy these credentials to your `.env.local`:
-   - API Key → `TWITTER_API_KEY`
-   - API Secret → `TWITTER_API_SECRET`
-   - Access Token → `TWITTER_ACCESS_TOKEN`
-   - Access Token Secret → `TWITTER_ACCESS_SECRET`
-
-### CSV Format
-
-For bulk posting, use CSV with these columns:
-
-```csv
-tweet,url,hashtags
-\"Your tweet content here\",\"https://example.com\",\"#hashtag1 #hashtag2\"
-\"Another tweet\",\"\",\"#coding\"
-```
-
-3. **Configure environment**
-
-   ```bash
-   # Copy environment template
-   cp .env.example .env.local
-
-   # Edit .env.local and add your Twitter Bearer Token
-   # Get it from https://developer.twitter.com/
-   ```
-
-4. **Run the application**
-
-   ```bash
-   pnpm dev
-   ```
-
-5. **Use the Twitter Poster**
-   - Open http://localhost:3000/twitter-poster
-   - Enter a topic for your tweet
-   - Click "Generate Tweet"
-   - Edit the generated content if needed
-   - Click "Post to Twitter"
-
-### Twitter API Setup
-
-1. Go to https://developer.twitter.com/
-2. Create a new app or use existing one
-3. Go to "Keys and tokens" tab
-4. Generate Bearer Token
-5. Add it to your `.env.local` file as `TWITTER_BEARER_TOKEN`
-
-### Twitter Poster Architecture
-
-- **Frontend**: Next.js 14 (App Router) + React
-- **AI**: Ollama with llama3 model (local)
-- **API**: Next.js API routes
-- **Social**: Twitter API v2
-
-The MVP includes:
-
-- ✅ AI-powered tweet generation
-- ✅ Single-page UI with real-time editing
-- ✅ Character count validation
-- ✅ Direct Twitter posting
-- ✅ Error handling and loading states
-- ✅ No database required
-
-## Demo
-
-https://portfolio-blog-starter.vercel.app
-
-## How to Use
-
-You can choose from one of the following two methods to use this repository:
-
-### One-Click Deploy
-
-Deploy the example using [Vercel](https://vercel.com?utm_source=github&utm_medium=readme&utm_campaign=vercel-examples):
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/vercel/examples/tree/main/solutions/blog&project-name=blog&repository-name=blog)
-
-### Clone and Deploy
-
-Execute [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app) with [pnpm](https://pnpm.io/installation) to bootstrap the example:
-
-```bash
-pnpm create next-app --example https://github.com/vercel/examples/tree/main/solutions/blog blog
-```
-
-Then, run Next.js in development mode:
-
-```bash
-pnpm dev
-```
-
-Deploy it to the cloud with [Vercel](https://vercel.com/templates) ([Documentation](https://nextjs.org/docs/app/building-your-application/deploying)).
+- **`.env` is no longer tracked.** It is in `.gitignore`; keep secrets only in
+  your local `.env` / `.env.local`. Use `.env.example` as the tracked template.
+- **AI agent tooling** (`.agent/`, `.agents/`, `.codex/`, `.gemini/`,
+  `.github/skills/`) is local-only and gitignored.
+- Before committing larger changes, run `pnpm typecheck && pnpm lint` and, for
+  the journal, `pnpm docs:typecheck` / `pnpm docs:build` (the journal uses
+  `onBrokenLinks: "throw"`, so broken links fail the build).
