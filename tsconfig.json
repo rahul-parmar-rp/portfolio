@@ -15,7 +15,7 @@
     "jsx": "react-jsx",
     "paths": {
       "app/*": ["./src/app/*"],
-      "lib/*": ["./lib/*"],
+      "lib/*": ["./src/lib/*"],
       "@/*": ["./src/*"]
     },
     "incremental": true,

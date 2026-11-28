@@ -32,7 +32,7 @@ Tailwind v4, Vercel Analytics, and the Geist font.
 portfolio/
   src/                     # Next.js app (App Router)
     app/                   # pages, API routes, components
-  lib/                     # shared modules for the Next.js API (ollama.ts, twitter.ts)
+    lib/                   # shared modules for the Next.js API (ollama.ts, twitter.ts)
   docs/
     dev-journal/           # standalone Docusaurus site (GitHub Pages)
   scripts/
@@ -47,7 +47,7 @@ portfolio/
 ```
 
 **Where new work goes** — each kind of thing has one canonical home (portfolio
-app in `src/app/`, shared API modules in `lib/`, public docs/demos in
+app in `src/app/`, shared API modules in `src/lib/`, public docs/demos in
 `docs/dev-journal/`, repo scripts in `scripts/`, local utilities in `tools/`,
 experiments in `workspace/projects/`). The full rules — one source per concept,
 no duplicate copies — are in [`AGENTS.md`](AGENTS.md#repository-organization-where-things-live).

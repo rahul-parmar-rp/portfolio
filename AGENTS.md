@@ -69,7 +69,7 @@ create a second copy of an existing concept.
 | Kind of thing | Canonical home |
 | --- | --- |
 | Personal portfolio app (pages, CV, curated blog, app tools) | `src/app/` |
-| Shared runtime modules used by the Next.js API | `lib/` |
+| Shared runtime modules used by the Next.js API | `src/lib/` |
 | Public dev journal (docs, notes, app ideas, demos) | `docs/dev-journal/` |
 | Interactive demo source (React) | `docs/dev-journal/src/components/` |
 | Published static assets / archived HTML prototypes | `docs/dev-journal/static/` |
@@ -92,7 +92,7 @@ Rules:
 - Known pre-existing duplicates still to converge (do not add more): the
   `ipo-planner` app vs its dev-journal demo, the twitter-poster variants under
   `src/app` vs `workspace/projects`, and the multiple Ollama clients
-  (`lib/ollama.ts`, `tools/ollama-chat`, `workspace/projects/*`).
+  (`src/lib/ollama.ts`, `tools/ollama-chat`, `workspace/projects/*`).
 
 Project conventions and gotchas
 
