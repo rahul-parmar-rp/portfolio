@@ -13,6 +13,9 @@ const navItems = {
   "/ipo-planner": {
     name: "ipo-planner",
   },
+  "https://rahul-parmar-rp.github.io/portfolio/": {
+    name: "dev-journal",
+  },
   "https://vercel.com/templates/next.js/portfolio-starter-kit": {
     name: "deploy",
   },
