@@ -7,23 +7,24 @@ slug: /resources
 
 This page tracks content that still lives outside the Docusaurus docs structure.
 
-All files under `docs/micro-sites` now have a canonical destination inside Dev Journal.
-
-The HTML demos that originally lived there now render as interactive MDX pages instead of guide-only migration notes.
+The old `docs/micro-sites` folder has been retired. Every demo was ported to an
+interactive MDX page (map below), the guide-only `.md` notes were removed as
+duplicates, and the original raw HTML prototypes were published as static assets
+under `static/micro-sites/` (served at `/micro-sites/<name>.html`).
 
 ## Micro-Site Migration Map
 
-Canonical destinations for the original `docs/micro-sites` files:
+Canonical interactive destination, plus the archived original HTML:
 
-- `docs/micro-sites/android-xml-xpath-validator.html` -> interactive page `/tools/android-xml-xpath-validator`
-- `docs/micro-sites/gmail-send-guide.md` and `docs/micro-sites/gmail-send.html` -> interactive page `/google/gmail-send-multi-account`
-- `docs/micro-sites/google-identity-services-guide.md` and `docs/micro-sites/google-identity-services-demo.html` -> interactive page `/google/google-identity-services-demo`
-- `docs/micro-sites/google-multi-account-manager-guide.md` and `docs/micro-sites/google-multi-account-manager.html` -> interactive page `/google/google-multi-account-manager`
-- `docs/micro-sites/google-multi-account-manager copy.html` -> interactive legacy variant `/google/google-multi-account-manager-legacy-copy`
-- `docs/micro-sites/google-photos-library-docs.md` -> `/google/google-photos-api-notes`
-- `docs/micro-sites/google-sign-in.html` -> interactive legacy reconstruction `/google/google-sign-in-legacy`
-- `docs/micro-sites/offline-image-organizer-guide.md` and `docs/micro-sites/offline-image-organizer.html` -> interactive page `/tools/offline-image-organizer`
-- `docs/micro-sites/simple-google-auth-guide.md` and `docs/micro-sites/simple-google-auth.html` -> interactive page `/google/simple-google-auth`
+- `/tools/android-xml-xpath-validator` (archive: `/micro-sites/android-xml-xpath-validator.html`)
+- `/google/gmail-send-multi-account` (archive: `/micro-sites/gmail-send.html`)
+- `/google/google-identity-services-demo` (archive: `/micro-sites/google-identity-services-demo.html`)
+- `/google/google-multi-account-manager` (archive: `/micro-sites/google-multi-account-manager.html`)
+- `/google/google-multi-account-manager-legacy-copy` (archive: `/micro-sites/google-multi-account-manager copy.html`)
+- `/google/google-photos-api-notes` (was `google-photos-library-docs.md`)
+- `/google/google-sign-in-legacy` (archive: `/micro-sites/google-sign-in.html`)
+- `/tools/offline-image-organizer` (archive: `/micro-sites/offline-image-organizer.html`)
+- `/google/simple-google-auth` (archive: `/micro-sites/simple-google-auth.html`)
 
 ## Other Documents Already Migrated
 
