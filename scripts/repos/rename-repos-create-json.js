@@ -1,7 +1,14 @@
 import fs from "fs";
+import { fileURLToPath } from "url";
+import path from "path";
+
+const reposJsonPath = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "repos.json",
+);
 
 // Read the JSON file
-fs.readFile("./repos.json", "utf8", (err, data) => {
+fs.readFile(reposJsonPath, "utf8", (err, data) => {
   if (err) {
     console.error("Error reading the file:", err);
     return;
@@ -29,7 +36,7 @@ fs.readFile("./repos.json", "utf8", (err, data) => {
 
     //   Optionally, write the updated array back to the file
     fs.writeFile(
-      "./repos.json",
+      reposJsonPath,
       JSON.stringify(formattedRepos, null, 2),
       (writeErr) => {
         if (writeErr) {

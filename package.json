@@ -23,6 +23,7 @@
     "submodule:parent:stage": "git add .gitmodules workspace/git-submodules-example-repo",
     "submodule:parent:commit": "sh -c 'msg=${MSG:-\"Update submodule pointer\"}; git commit -m \"$msg\"'",
     "submodule:parent:push": "git push",
+    "clean": "rm -rf .next tsconfig.tsbuildinfo docs/dev-journal/.docusaurus docs/dev-journal/build && find . -name .DS_Store -not -path '*/node_modules/*' -delete",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "prettier-check": "prettier --check '**/*.{js,ts,jsx,tsx,css,json,md,yml,yaml}'",
@@ -30,12 +31,12 @@
     "twitter:post-time": "node workspace/projects/twitter-poster/scripts/post-single.js",
     "twitter:post-csv": "node workspace/projects/twitter-poster/scripts/post.js",
     "tweet-date": "node workspace/projects/twitter-poster/scripts/tweet-date.js",
-    "setup:repos:all": "bash setup.sh",
-    "repos:fetch": "gh repo list --limit 1000 --json name,nameWithOwner > repos.json",
-    "repos:prepare": "node rename-repos-create-json.js",
-    "repos:rename:dry": "node rename-repos.mjs --dry-run",
-    "repos:rename": "node rename-repos.mjs",
-    "tree:sample": "pnpm ls minimatch >> sample.md"
+    "setup:repos:all": "bash scripts/repos/setup.sh",
+    "repos:fetch": "gh repo list --limit 1000 --json name,nameWithOwner > scripts/repos/repos.json",
+    "repos:prepare": "node scripts/repos/rename-repos-create-json.js",
+    "repos:rename:dry": "node scripts/repos/rename-repos.mjs --dry-run",
+    "repos:rename": "node scripts/repos/rename-repos.mjs",
+    "chat": "node tools/ollama-chat/chat.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "4.0.0-alpha.13",

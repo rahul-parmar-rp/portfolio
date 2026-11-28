@@ -34,8 +34,8 @@ Where to look (high-value entry points)
 - Root app (Next.js + TypeScript): README.md and src/
 - Docs site (dev-journal): docs/dev-journal/ (source for the Docusaurus site)
 - Interactive demo components: docs/dev-journal/src/components/ (NoCloudAI.tsx)
-- Local repo snapshot: repos.json (root) and rename script rename-repos.js
-- Utility scripts & tools: tools/ and setup.sh
+- Repo-management scripts & data: scripts/repos/ (setup.sh, rename-repos.mjs, rename-repos-create-json.js, repos.json)
+- Utility scripts & tools: tools/
 - Git submodules: workspace/git-submodules-example-repo/ (use package.json scripts for submodule workflows)
 
 Project conventions and gotchas
@@ -46,7 +46,7 @@ Project conventions and gotchas
 - Docs site: separate workspace at docs/dev-journal; it has its own package.json and build/dev scripts (use pnpm --dir docs/dev-journal ... where needed).
 - Large browser bundles: components that import heavy ML runtimes (e.g. @xenova/transformers) should be loaded dynamically to avoid blowing up client bundles. Prefer dynamic import() and only load on user interaction.
 - In-browser LLM demo: see docs/dev-journal/src/components/NoCloudAI.tsx. Model assets are not included; offline demos require bundling model files for GitHub Pages—do not call external cloud APIs.
-- repos.json: local export of GitHub repos. Scripts expect valid JSON. When writing Node scripts that read repos.json in ESM mode use import() or fs.readFile + JSON.parse.
+- scripts/repos/repos.json: local export of GitHub repos. Scripts expect valid JSON. When writing Node scripts that read repos.json in ESM mode use import() or fs.readFile + JSON.parse.
 - Git submodules: workflows exist in package.json (submodule:\*). Use git submodule update --init --recursive for initialization; there are helper npm scripts.
 
 How the agent should behave
@@ -61,7 +61,7 @@ Helpful links in repo
 - Root README: ./README.md
 - Docs/dev-journal README: ./docs/dev-journal/README.md
 - NoCloudAI demo: ./docs/dev-journal/src/components/NoCloudAI.tsx
-- repos.json and rename script: ./repos.json, ./rename-repos.js
+- repo scripts and data: ./scripts/repos/
 
 If unsure, ask
 
