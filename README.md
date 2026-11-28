@@ -35,10 +35,9 @@ portfolio/
     lib/                   # shared modules for the Next.js API (ollama.ts, twitter.ts)
   docs/
     dev-journal/           # standalone Docusaurus site (GitHub Pages)
-  scripts/
-    repos/                 # GitHub repo-management scripts + data (see below)
-  tools/                   # misc local utilities (ollama-chat, shell helpers)
-  workspace/               # experiments and POCs, and the one real git submodule
+  workspace/               # everything that is not the two apps
+    scripts/repos/         # GitHub repo-management scripts + data (see below)
+    tools/                 # misc local CLI utilities (ollama-chat, shell helpers)
     projects/              # twitter-poster, ollama tests, agentic-loop, etc.
     chrome-extensions/     # browser extension prototypes
     mobile/ vscode-extensions/ local-ai-ml-lab/
@@ -48,8 +47,9 @@ portfolio/
 
 **Where new work goes** — each kind of thing has one canonical home (portfolio
 app in `src/app/`, shared API modules in `src/lib/`, public docs/demos in
-`docs/dev-journal/`, repo scripts in `scripts/`, local utilities in `tools/`,
-experiments in `workspace/projects/`). The full rules — one source per concept,
+`docs/dev-journal/`, and everything non-app under `workspace/` (repo scripts in
+`workspace/scripts/`, local utilities in `workspace/tools/`, experiments in
+`workspace/projects/`). The full rules — one source per concept,
 no duplicate copies — are in [`AGENTS.md`](AGENTS.md#repository-organization-where-things-live).
 
 ---
@@ -79,8 +79,8 @@ pnpm docs:serve      # serve the built dev journal
 pnpm docs:typecheck  # type-check the dev journal
 
 # Repo-management scripts (see below)
-pnpm setup:repos:all # clone the core repos listed in scripts/repos/setup.sh
-pnpm repos:fetch     # export your GitHub repos to scripts/repos/repos.json
+pnpm setup:repos:all # clone the core repos listed in workspace/scripts/repos/setup.sh
+pnpm repos:fetch     # export your GitHub repos to workspace/scripts/repos/repos.json
 pnpm repos:prepare   # add a kebab-case "renameWith" field to each repo
 pnpm repos:rename:dry# preview renames (no changes)
 pnpm repos:rename    # rename GitHub repos via gh CLI
@@ -93,11 +93,11 @@ pnpm submodule:sync
 
 ---
 
-## Repo-management scripts (`scripts/repos/`)
+## Repo-management scripts (`workspace/scripts/repos/`)
 
 Small utilities for bulk-managing GitHub repositories. All read/write
-`scripts/repos/repos.json` (resolved relative to the script, so they work from
-any working directory).
+`workspace/scripts/repos/repos.json` (resolved relative to the script, so they
+work from any working directory).
 
 | File                          | Purpose                                                            |
 | ----------------------------- | ----------------------------------------------------------------- |
@@ -109,7 +109,7 @@ any working directory).
 Typical flow:
 
 ```bash
-pnpm repos:fetch      # 1. snapshot repos -> scripts/repos/repos.json
+pnpm repos:fetch      # 1. snapshot repos -> workspace/scripts/repos/repos.json
 pnpm repos:prepare    # 2. compute renameWith names
 pnpm repos:rename:dry # 3. review what would change
 pnpm repos:rename     # 4. apply
@@ -211,7 +211,7 @@ Decisions that keep this hub lean:
   documented experiments and client-only demos.
 - **Submodules only for active work** — a project that is used regularly, is
   revenue-relevant, or is on the current roadmap. Archival/reference repos stay
-  in `scripts/repos/repos.json`, not as submodules.
+  in `workspace/scripts/repos/repos.json`, not as submodules.
 - **Triage old repos** instead of reviving everything: keep & modernize the
   high-signal ones, freeze & document the rest, archive the low-value ones.
 

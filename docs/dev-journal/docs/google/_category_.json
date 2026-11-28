@@ -1,0 +1,9 @@
+{
+  "label": "Google",
+  "position": 3,
+  "link": {
+    "type": "generated-index",
+    "title": "Google",
+    "description": "Google identity, OAuth, Gmail, and Photos integration demos and notes."
+  }
+}

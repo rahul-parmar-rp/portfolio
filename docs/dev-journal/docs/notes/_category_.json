@@ -1,0 +1,9 @@
+{
+  "label": "Notes & Engineering",
+  "position": 2,
+  "link": {
+    "type": "generated-index",
+    "title": "Notes & Engineering",
+    "description": "Evergreen engineering notes and references: frontend, git, testing, and tooling."
+  }
+}

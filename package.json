@@ -30,12 +30,12 @@
     "twitter:post-time": "node workspace/projects/twitter-poster/scripts/post-single.js",
     "twitter:post-csv": "node workspace/projects/twitter-poster/scripts/post.js",
     "tweet-date": "node workspace/projects/twitter-poster/scripts/tweet-date.js",
-    "setup:repos:all": "bash scripts/repos/setup.sh",
-    "repos:fetch": "gh repo list --limit 1000 --json name,nameWithOwner > scripts/repos/repos.json",
-    "repos:prepare": "node scripts/repos/rename-repos-create-json.js",
-    "repos:rename:dry": "node scripts/repos/rename-repos.mjs --dry-run",
-    "repos:rename": "node scripts/repos/rename-repos.mjs",
-    "chat": "node tools/ollama-chat/chat.mjs"
+    "setup:repos:all": "bash workspace/scripts/repos/setup.sh",
+    "repos:fetch": "gh repo list --limit 1000 --json name,nameWithOwner > workspace/scripts/repos/repos.json",
+    "repos:prepare": "node workspace/scripts/repos/rename-repos-create-json.js",
+    "repos:rename:dry": "node workspace/scripts/repos/rename-repos.mjs --dry-run",
+    "repos:rename": "node workspace/scripts/repos/rename-repos.mjs",
+    "chat": "node workspace/tools/ollama-chat/chat.mjs"
   },
   "dependencies": {
     "@tailwindcss/postcss": "4.0.0-alpha.13",

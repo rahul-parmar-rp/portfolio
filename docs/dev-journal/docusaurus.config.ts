@@ -82,6 +82,14 @@ const config: Config = {
       {
         docs: {
           sidebarPath: "./sidebars.ts",
+          // Personal / low-signal sections are kept in the repo but excluded
+          // from the published site.
+          exclude: [
+            "chaitu-lal/**",
+            "fashion-style/**",
+            "interviews/**",
+            "social/**",
+          ],
           // Please change this to your repo.
           // Remove this to remove the "edit this page" links.
           editUrl:

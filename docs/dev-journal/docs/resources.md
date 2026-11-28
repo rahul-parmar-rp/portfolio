@@ -28,6 +28,9 @@ Canonical interactive destination, plus the archived original HTML:
 
 ## Other Documents Already Migrated
 
+The original source drafts under `docs/` have been removed now that each lives in
+Dev Journal; `docs/` now contains only this Docusaurus app. Historical map:
+
 - `docs/browser-navigation-blog.md` -> blog post `/blog/2026/05/28/browser-navigation-react-apps`
 - `docs/git-commands-reference.mdx` -> `/git/commands-reference`
 - `docs/git-rebase-change-authors.md` -> `/git/rebase-change-authors`
@@ -42,18 +45,19 @@ Canonical interactive destination, plus the archived original HTML:
 - `docs/next-router-client-side-vs-history-api.md` -> folded into `/frontend/history-replace-state-nextjs`
 - `docs/vitest-tests.md` -> `/testing/vitest-tests`
 
-## Standalone HTML Still Outside Dev Journal
+## Standalone HTML (archived as static assets)
 
-These are not part of the `docs/micro-sites` set and still remain outside the Docusaurus structure for now:
+These two had no interactive port, so the raw HTML was published under
+`static/micro-sites/` (served at `/micro-sites/<name>.html`):
 
-- `docs/hydration-issue-checker-using-dom-nested-links-buttons.html`
-- `docs/index.html`
+- `/micro-sites/everything-apps-collection.html` (was `docs/index.html`)
+- `/micro-sites/hydration-issue-checker.html` (was the hydration checker; the
+  interactive version is `/frontend/hydration-nested-tags`)
 
 ## Remaining Documents To Classify
 
-No remaining Markdown source files are outside Dev Journal.
-
-No remaining `docs/micro-sites` files are without a Dev Journal destination.
+Nothing remains outside Dev Journal. `docs/` now contains only the Docusaurus
+app; all drafts and prototypes have been migrated, archived, or removed.
 
 ## Migration Rule
 

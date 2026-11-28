@@ -1,6 +1,7 @@
 ---
 title: Filtering Falsy Values — `Boolean(x)` vs `!!x`
 sidebar_label: Boolean(x) vs !!x
+slug: /frontend/filter-truthy-boolean-vs-notnot
 description: What .filter(Boolean) and .filter((x) => !!x) actually do, when they differ, and which to reach for.
 ---
 
