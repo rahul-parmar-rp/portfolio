@@ -1,41 +1,508 @@
 ---
-title: IPO Application Planner
-summary: Prototype playground for managing IPO applications, quotas, accounts, and funding.
-description: Hands-on tool that demonstrates how to link people, accounts, IPO configurations, and quotas while tracking capital requirements.
+title: IPO UPI Planner
+summary: Learn Indian mainboard UPI IPO rules step by step, then plan real applications across family accounts without breaking SEBI or bank limits.
+description: A complete, beginner-friendly guide, interactive 8-step walkthrough, and live browser planner for Indian mainboard IPO bids over UPI — covering Retail and sHNI lot math, the lottery rule, the 6-mandate limit per bank, duplicate-PAN checks, NPCI bank and UPI app lists, fund tracking, and the T+3 timeline.
 slug: /tools/ipo-application-planner
 sidebar_position: 5
 ---
 
-import IPOPlannerPrototype from "@site/src/components/ipo-planner";
+import Tabs from "@theme/Tabs";
+import TabItem from "@theme/TabItem";
+import IPOPlanner from "@site/src/components/ipo-planner";
+import {
+  ExampleCast,
+  ExampleQuotas,
+  ExampleRetail,
+  ExampleShni,
+  ExampleThirdParty,
+  ExampleMandates,
+  ExampleStatus,
+  ExampleDashboard,
+} from "@site/src/components/ipo-planner/Walkthrough";
 
-# IPO Application Planner Prototype
+# IPO UPI Planner
 
-A lightweight playground to test the entity graph described in the [IPO Application Planner product plan](/docs/app-ideas/ipo-allocation-analyzer). It ships inside the Dev Journal so you can iterate on the flows before building the full Next.js app.
+Applying for a single IPO on your own phone is simple. Applying for **three overlapping IPOs across four family members, six bank accounts, and three brokers** is where things quietly go wrong:
 
-## Why build this playground?
+- A bank account runs short of ₹15,000 right when the UPI mandate arrives.
+- A seventh IPO mandate never shows up because banks cap live IPO mandates at **6 per account**.
+- Two applications accidentally go out on the same PAN in the same category, causing **both** to be rejected.
+- Someone forgets to approve a mandate before **5 PM on closing day**, invalidating the bid.
 
-- Validate the **Person → Account → Application → IPO → Quota** chain in one screen
-- Estimate funding load and remaining cash using mocked accounts
-- Identify which quotas require capital first
-- Demo-ready component that stays offline and persists nothing
+This page is a **complete guide and browser-only planner** for Indian mainboard IPO applications over **UPI** (up to **₹5,00,000** per bid). Everything runs locally in your browser — no login, no server, and nothing leaves your device.
 
-<IPOPlannerPrototype />
+:::tip Pick how you want to use this page
+- **New to UPI IPO rules?** Start with [The 5-minute mental model](#the-5-minute-mental-model) and walk through the [Guided example](#guided-example).
+- **Already know the rules and want to plan now?** Jump straight to the [Interactive planner](#interactive-planner).
+- **Want a quick lookup while applying?** Check [The rules at a glance](#the-rules-at-a-glance) and [Common mistakes & FAQ](#common-mistakes--faq).
+- **Curious how the engine works?** Scroll to [Under the hood](#under-the-hood).
+:::
 
-## What the tool includes
+Looking for the broader product vision? Read the [IPO Application Planner product plan](/docs/app-ideas/finance-and-money/ipo-allocation-analyzer).
 
-- Person/account/IPO/Quota selectors with guardrails around min/max lots
-- Status tracking for each application (Draft → Allotted)
-- Primary dashboard metrics (Required, Available, Remaining)
-- Table view summarizing capital per application
+---
 
-## Implementation Notes
+## The 5-minute mental model
 
-- Built with React + TypeScript (Docusaurus client component)
-- State is ephemeral (no persistence yet)
-- Reuse this module inside the Next.js app when wiring real data
+Before looking at tables of limits, four simple ideas explain almost everything about how Indian UPI IPO applications work.
 
-## Next extensions
+### 1. A bid connects three separate things: Person, Broker, and Bank
 
-1. Persist mock data in `localStorage` to simulate draft state
-2. Render funding heatmap by account to spot deficits
-3. Add eligibility toggles and duplicate warnings
+When you apply for an IPO, three different entities do three different jobs:
+
+1. **Person (PAN)** — the legal applicant. SEBI tracks duplicates and category limits **per PAN**.
+2. **Broker (Demat)** — Zerodha, Groww, Upstox, Angel One, etc. Submits your bid to NSE/BSE and receives the shares if you win.
+3. **Bank (SCSB) + UPI ID** — blocks the money in your savings account until allotment is decided.
+
+Because one person can have multiple brokers and multiple bank accounts — and can pair any of their brokers with any of their own banks — the planner stores **People**, **Banks**, and **Brokers** separately instead of forcing them into one rigid row.
+
+### 2. UPI IPO uses ASBA: money is frozen, not debited
+
+IPO applications over UPI use **ASBA** (*Application Supported by Blocked Amount*). When you approve a UPI mandate:
+
+- The money **stays in your bank account** and continues earning interest.
+- It is simply **marked as blocked** so you cannot spend it elsewhere.
+- If you **get allotment**, the blocked amount is debited and shares are credited to your demat account.
+- If you **don't get allotment**, the block is lifted automatically — usually by **T+2**.
+
+### 3. You always apply in whole lots
+
+You cannot apply for an arbitrary rupee amount or an arbitrary number of shares. Every IPO defines a **lot size** (for example, 100 shares at ₹150 = **₹15,000 per lot**). SEBI targets a single mainboard lot to sit around **₹10,000–₹15,000** (most modern IPOs land near ₹14,000–₹15,000).
+
+Every category limit is calculated by asking: *how many whole lots fit inside the rupee cap?* You always **round down**, because partial lots don't exist.
+
+### 4. In an oversubscribed Retail IPO, more lots do not improve your odds
+
+This is the single most common misconception in Indian IPO investing:
+
+- In **Retail (up to ₹2,00,000)**, if an IPO is oversubscribed (say 10×), SEBI's allotment rule runs a **lottery for 1 lot per PAN**.
+- Applying for **13 lots** (₹1,95,000) gives you the **exact same probability** of winning 1 lot as applying for **1 lot** (₹15,000) — it just locks up ₹1,80,000 extra that could have funded another family member's PAN or another IPO.
+- The same principle applies in **sHNI (₹2L–₹10L)**: when oversubscribed, bidding the **minimum sHNI lot count** (the smallest bid above ₹2,00,000) gives the same lottery ticket as a larger sHNI bid, while blocking far less cash.
+
+---
+
+## The rules at a glance
+
+Instead of one giant checklist, the rules fall into three natural buckets: **categories & money**, **PAN & accounts**, and **mandates & timelines**.
+
+### 1. Categories & money limits
+
+| Category / Rule | Limit or Behaviour | How the planner handles it |
+| --- | --- | --- |
+| **Lot size** | 1 lot ≈ ₹14,000–₹15,000 (SEBI range ₹10,000–₹15,000) | You enter `price × shares per lot`; the planner derives everything else. |
+| **Retail (RII)** | Up to **₹2,00,000** | Automatically sets `1` lot up to `floor(₹2,00,000 / lot cost)`. Shows a lottery tip if you enter more than 1 lot. |
+| **sHNI (Small NII)** | **₹2,00,000 – ₹10,00,000** | Over UPI, only **₹2,00,000 – ₹5,00,000** is possible. Sets `maxRetailLots + 1` up to `floor(₹5,00,000 / lot cost)`. |
+| **UPI ceiling per bid** | **₹5,00,000** | Bids above ₹5,00,000 are **blocked** (they require net-banking or branch ASBA). |
+| **bHNI (Big NII)** | Above **₹10,00,000** | Out of scope (cannot be placed over UPI). |
+| **Employee / Shareholder** | Up to **₹5,00,000** (Employee) / **₹2,00,000** (Shareholder) | Optional quotas you can add to an IPO. Allowed **in addition to** a Retail bid on the same PAN. |
+| **SME IPOs** | Minimum 2 lots and above ₹2,00,000 | Out of scope for this planner. |
+
+### 2. PAN, bank account & UPI app rules
+
+| Rule | Why it matters | How the planner handles it |
+| --- | --- | --- |
+| **Same PAN + same category + same IPO** | Exchanges reject **all** duplicate applications on that PAN. | **Blocked** (error). |
+| **Same PAN + different category** | Only valid when combining Retail with an eligible Employee or Shareholder reservation. | **Allowed with warning**. |
+| **One application per bank account per IPO** | SEBI guideline for UPI/ASBA bids. | **Allowed with warning**. |
+| **Own bank account / UPI ID** | SEBI rules state third-party bids (paying from someone else's bank account) are liable for rejection. | **Allowed with warning**. |
+| **NPCI-live SCSB bank** | Only SEBI-listed Self Certified Syndicate Banks (SCSBs) live on NPCI IPO can block funds. | Bank dropdown is sourced directly from [NPCI's live bank list](#supported-banks--upi-apps). |
+| **NPCI-live UPI app** | Only handles belonging to UPI apps live on IPO receive mandate requests. | Checks your UPI handle against [NPCI's live app list](#supported-banks--upi-apps) and warns if missing. |
+
+### 3. Mandates & the T+3 timeline
+
+| Rule | Limit or Deadline | How the planner handles it |
+| --- | --- | --- |
+| **Live IPO mandates per bank account** | **6 concurrent mandates** (observed bank behaviour, not a formal SEBI circular) | **Blocked** (error) when a bank already has 6 active mandates. |
+| **Mandate approval cutoff** | **5:00 PM on the closing day (T)** | Dashboard highlights every bid still waiting in *Applied* or *Mandate Pending*. |
+| **Post-close timeline (T+3)** | **T**: close & approve by 5 PM · **T+1**: allotment · **T+2**: unblock / share credit · **T+3**: listing | Updating status to *Allotted*, *Not Allotted*, or *Completed* immediately frees the bank's money and mandate slot. |
+
+### How validation works: Errors vs. Warnings
+
+The planner intentionally separates hard stops from reminders so it never blocks a legitimate edge case while still protecting you from guaranteed rejections:
+
+:::danger Errors — block saving
+You **cannot** save an application if any of these are true:
+- The IPO is marked **closed**.
+- The chosen **bank account** or **broker** is marked inactive.
+- The **lot count** is outside the selected quota's min–max range.
+- The total bid amount exceeds **₹5,00,000** (UPI ceiling).
+- The bank account already holds **6 live IPO mandates**.
+- The same **person (PAN)** already has an application in the **same category** for this IPO.
+:::
+
+:::warning Warnings — you can still save, but act on them
+The planner lets you save and flags a yellow reminder when:
+- The bank account **doesn't have enough funds** to cover all active bids + this new bid (telling you the exact shortfall to transfer).
+- The same **bank account** is already used for another bid in the same IPO.
+- The bank account belongs to **someone else** (third-party payment).
+- The **UPI handle** is not on NPCI's list of UPI apps live on IPO.
+- The same person already has a bid in **another category** for this IPO.
+:::
+
+*Sources: SEBI ICDR Regulations & UPI circulars, NSE/BSE IPO circulars, [NPCI IPO on UPI](https://www.npci.org.in/), [Zerodha UPI IPO support](https://support.zerodha.com/category/trading-and-markets/ipo/upi), and Kotak Bank IPO FAQs. The 6-mandate limit reflects observed bank behaviour in practice.*
+
+---
+
+## Guided example
+
+To see how all these rules interact in real life, let's follow two family members through one IPO from start to finish.
+
+**The scenario:**
+- **Rahul** has **₹1,50,000** in SBI (`rahul@oksbi`) and uses **Zerodha**.
+- **Kiran** has **₹3,00,000** in ICICI (`kiran@okicici`) and uses **Groww**.
+- They want to apply for the **Lumino** IPO: **₹150 per share, 100 shares per lot**, so **1 lot = ₹15,000**.
+
+:::info Everything below is live and connected
+Every interactive box runs the exact same `engine.ts` code as the full planner. Better yet, **all 8 steps share one live state** — change the IPO price in Step 2 or Rahul's lots in Step 3, and every downstream box updates automatically.
+:::
+
+### Step 1: Meet the accounts (People, Banks, and Brokers)
+
+Notice how Rahul and Kiran are each linked to their own bank account and broker account, while still keeping the three lists cleanly separated. If Rahul opens a second bank account or switches brokers later, nothing else breaks.
+
+<ExampleCast />
+
+### Step 2: Enter the IPO — quotas are calculated automatically
+
+You only enter **price** and **lot size**. The planner calculates how many whole lots fit inside each rupee cap:
+
+- **Retail (≤ ₹2,00,000):** `₹2,00,000 ÷ ₹15,000 = 13.33` → round down to **13 lots** (`₹15,000` to `₹1,95,000`).
+- **sHNI over UPI (₹2L – ₹5L):** starts at the very next lot (**14 lots** = ₹2,10,000) and ends at `₹5,00,000 ÷ ₹15,000 = 33.33` → round down to **33 lots** (`₹4,95,000`).
+
+**Try this:** change the price to `100` (so 1 lot = ₹10,000) and watch the ranges snap cleanly to **1–20 lots** (Retail) and **21–50 lots** (sHNI).
+
+<ExampleQuotas />
+
+### Step 3: Rahul applies in Retail (seeing Warnings vs. Errors)
+
+Rahul has **₹1,50,000** in SBI, which pays for exactly **10 lots** (`10 × ₹15,000`).
+
+**Try dragging the slider:**
+- **1 to 10 lots:** everything passes. Notice the gentle reminder above 1 lot — in an oversubscribed Retail IPO, 1 lot and 10 lots have the **same lottery odds**.
+- **11 to 13 lots:** still valid Retail lots, so you get a **yellow Warning** telling you the exact rupee shortfall to transfer before approving the mandate.
+- **14+ lots:** crosses the ₹2,00,000 Retail cap, turning into a **red Error** that blocks saving.
+
+<ExampleRetail />
+
+### Step 4: Kiran applies in sHNI
+
+Kiran wants to apply in **sHNI**. To maximize capital efficiency in an oversubscribed IPO, she bids the **minimum sHNI size**: `14 lots × ₹15,000 = ₹2,10,000`.
+
+Once saved as *Applied*, two things happen on her ICICI account immediately:
+1. **₹2,10,000** is reserved, leaving **₹90,000** available for other IPOs.
+2. **1 of 6** mandate slots is now in use.
+
+<ExampleShni />
+
+### Step 5: Third-party bank accounts vs. Duplicate PAN
+
+Compare two different mistakes side by side:
+
+1. **Paying from someone else's bank account:** if Rahul pays using Kiran's ICICI UPI, SEBI rules say third-party bids are liable for rejection. The planner shows a **Warning** so you know the risk.
+2. **Applying twice on the same PAN in the same category:** if Rahul applies to Lumino in Retail a second time, the exchange rejects **both** bids. The planner blocks it with an **Error**.
+
+**Try toggling** between the two options below to see the difference between a warning and a hard block.
+
+<ExampleThirdParty />
+
+### Step 6: Hitting the 6-mandate ceiling per bank
+
+Even if a bank account has plenty of cash, Indian banks typically allow only **6 active IPO mandates at once**.
+
+Here, Kiran already has **1** mandate for Lumino plus **4** other open IPOs = **5 mandates**.
+
+**Try adding extra IPOs:**
+- Adding a **5th** extra IPO reaches **6 / 6** — still allowed.
+- Trying a **6th** extra IPO (**7th** mandate overall) triggers a **red Error** and blocks the bid.
+- Watch her remaining cash too: `₹90,000 ÷ ₹15,000 = 6` lots of room, so cash and mandate limits interact at the same time.
+
+<ExampleMandates />
+
+### Step 7: Status controls when money and mandates are freed
+
+Not every status locks money. Here is the full lifecycle of an application:
+
+```text
+Draft  ──▶  [ Applied ──▶ Mandate Pending ──▶ Mandate Approved ──▶ Allotment Pending ]  ──▶  Allotted / Not Allotted / Completed
+            └────────────────── blocks money & uses 1 of 6 mandate slots ────────────┘       └──── frees money & mandate slot ────┘
+```
+
+In real life, once the IPO closes on day **T**:
+1. **Day T (closing day):** approve the UPI mandate by **5:00 PM**, or the bid lapses.
+2. **Day T+1:** registrar finalizes allotment.
+3. **Day T+2:** funds are unblocked if not allotted, or shares are credited if allotted.
+4. **Day T+3:** listing day.
+
+**Try changing Kiran's status** from *Mandate Approved* to *Not Allotted* or *Draft* and watch her ICICI mandate count and blocked funds drop immediately.
+
+<ExampleStatus />
+
+### Step 8: The Dashboard summary
+
+Everything across people, banks, funds, and mandates rolls up into one Dashboard view. Click **Load into playground** to copy this exact scenario into the full planner below and keep experimenting.
+
+<ExampleDashboard />
+
+---
+
+## Interactive planner
+
+Switch between the **Playground** (pre-loaded with 4 people and 2 sample IPOs so you can test freely) and **Your Planner** (starts completely blank for your real upcoming IPOs). Both save automatically to `localStorage` under **separate keys**, so resetting or clearing the Playground never touches your real data.
+
+<Tabs>
+  <TabItem value="playground" label="Playground (Sample Data)" default>
+    <IPOPlanner />
+  </TabItem>
+  <TabItem value="yours" label="Your Planner (Blank)">
+    <IPOPlanner mode="blank" />
+  </TabItem>
+</Tabs>
+
+### Recommended 5-step workflow
+
+1. **Accounts tab (one-time setup):** add each family member, their NPCI-live bank accounts (with UPI ID and current available balance), and their broker accounts.
+2. **IPOs tab (whenever a new IPO opens):** enter the IPO name, upper price band, lot size, and dates. Retail and sHNI lot ranges are generated automatically; add Employee or Shareholder quotas if applicable.
+3. **Applications tab (planning & bidding):** select `Person → Broker → Bank → IPO → Quota → Lots`. Shares, total amount, and live errors/warnings update as you type. Save as **Draft** while planning, then switch to **Applied** once you place the bid in your broker app.
+4. **Inline status updates (T to T+3):** move bids to **Mandate Pending** until you approve the UPI request (before 5 PM on closing day), then **Mandate Approved**, and finally **Allotted / Not Allotted** on T+1 so your bank's cash and mandate slots free up for the next IPO.
+5. **Dashboard tab (review & share):** verify each bank's required vs. available balance, check mandates used (`X / 6`), review pending mandates, and hit **Copy for WhatsApp** (great for coordinating with family) or **Export CSV**.
+
+:::note Privacy & storage
+Everything is stored strictly in your browser's `localStorage`. No accounts, no analytics on your financial data, and no network requests. Use **Clear** at any time to wipe the active planner.
+:::
+
+---
+
+## Common mistakes & FAQ
+
+### Should I apply for maximum lots in Retail (e.g., 13 lots) to improve my allotment chance?
+**No** — not when the IPO is oversubscribed (which is almost every popular mainboard IPO). Under SEBI's Retail allotment rules, every valid applicant is entered into a lottery for **1 lot**. Bidding 13 lots ties up ~₹1.95L for the exact same odds as bidding 1 lot (~₹15,000). The better move is applying **1 lot each across multiple family PANs**.
+
+### My UPI ID is `name@okaxis` (Google Pay), but my bank is SBI. Will the planner warn me?
+**No, that's completely valid.** A UPI handle belongs to the **UPI app**, not your bank. `@okaxis`, `@okhdfcbank`, `@okicici`, and `@oksbi` are Google Pay handles that can be linked to *any* NPCI-live SCSB bank account. The planner checks your bank against NPCI's bank list and your handle against NPCI's UPI app list independently.
+
+### Why did my 7th IPO mandate fail even though I have plenty of money?
+Most Indian banks enforce a practical limit of **6 concurrent live IPO mandates per bank account**. Until an earlier IPO reaches *Allotted / Not Allotted* and the bank releases its mandate, a 7th bid on that same account can fail silently. The planner tracks active mandates (`X / 6`) per bank and blocks a 7th active bid.
+
+### I saved an application as "Draft". Why isn't it reducing my available bank balance?
+By design, **Draft** means *"I'm still thinking about it — I haven't placed the bid yet."* Only **Applied**, **Mandate Pending**, **Mandate Approved**, and **Allotment Pending** count as live blocks against your bank balance and 6-mandate cap.
+
+### Can I pay for my spouse's or parent's IPO bid from my own bank account?
+SEBI rules state that **third-party payments are liable for rejection**. The planner allows saving it with a **Warning** (in case you are modeling a joint account or testing scenarios), but in practice you should always link each applicant's own bank account and UPI ID.
+
+### Can one person apply in both Retail and sHNI for the same IPO?
+**No.** Retail and sHNI are mutually exclusive investor categories on the same PAN — applying in both gets rejected. The only valid way to place two bids on one PAN for the same IPO is combining **Retail** with an eligible **Employee** or **Shareholder** reservation quota.
+
+---
+
+## Supported banks & UPI apps
+
+Both lists inside the planner come directly from **NPCI**, which operates UPI (the same lists referenced by [Zerodha's UPI IPO support page](https://support.zerodha.com/category/trading-and-markets/ipo/upi/articles/apps-banks-supporting-upi-asba)):
+
+- **54 SCSB Banks:** NPCI's *Customer banks live on IPO*. These are the banks authorized to block money for UPI IPO bids. IFSC prefixes come from Razorpay's open [IFSC dataset](https://github.com/razorpay/ifsc).
+- **36 UPI Apps (47 handles):** NPCI's *UPI Applications live on IPO*. Only handles on this list are guaranteed to support IPO mandate requests.
+
+<details>
+<summary>How to refresh the NPCI bank &amp; UPI app lists (for maintainers)</summary>
+
+NPCI serves both lists from a public JSON endpoint behind its [All members](https://www.npci.org.in/product/upi/all-members) page:
+
+```text
+https://www.npci.org.in/api/all-members-tab-details?product_name=UPI&tab_name=customer-bank&page_no=1&page_size=200
+https://www.npci.org.in/api/all-members-tab-details?product_name=UPI&tab_name=upi-apps-live-on-ipo&page_no=1&page_size=200
+```
+
+Because NPCI blocks cross-origin and non-browser requests (`403`, no CORS), the planner ships with a static snapshot in [`engine.ts`](https://github.com/rahul-parmar-rp/portfolio/tree/main/docs/dev-journal/src/components/ipo-planner/engine.ts). To refresh it, open [npci.org.in](https://www.npci.org.in/), run this in DevTools Console, and update `VALIDATED_SCSB_BANKS` and `UPI_IPO_APPS`:
+
+```js
+const pull = async (tab) =>
+  (await (await fetch(`/api/all-members-tab-details?product_name=UPI&tab_name=${tab}&page_no=1&page_size=200`)).json())
+    .data.results;
+console.table(await pull("customer-bank"));
+console.table(await pull("upi-apps-live-on-ipo"));
+```
+
+</details>
+
+---
+
+## Scope & limitations
+
+| Included | Intentionally out of scope |
+| --- | --- |
+| Mainboard IPO bids over UPI (up to ₹5,00,000) | Net-banking / branch ASBA bids above ₹5,00,000 (sHNI ₹5L–₹10L, bHNI > ₹10L) |
+| Separate People, NPCI-live SCSB Banks, and Brokers | SME IPOs (minimum 2 lots and > ₹2,00,000) |
+| Automatic Retail & UPI-sHNI lot range calculation | Grey Market Premium (GMP) or allotment probability predictions |
+| Optional Employee & Shareholder reservation quotas | Post-listing P&L or portfolio tracking |
+| 6-mandate tracking, cross-IPO fund checks & duplicate-PAN blocking | Cloud sync or multi-device login |
+| WhatsApp-ready summary & CSV export | Direct broker API integration |
+
+---
+
+## Under the hood
+
+Everything runs client-side in React + TypeScript with zero backend calls. Source directory: [`src/components/ipo-planner/`](https://github.com/rahul-parmar-rp/portfolio/tree/main/docs/dev-journal/src/components/ipo-planner).
+
+### File structure
+
+| File | Responsibility |
+| --- | --- |
+| `engine.ts` | Rules, TypeScript types, NPCI bank & UPI app snapshots, quota math, validation engine, CSV & WhatsApp formatters, and sample data |
+| `optimizer.ts` | Exact dynamic-programming optimizer that computes Pareto-optimal `(sHNI, Retail)` application plans across people and banks |
+| `index.tsx` | The 4-tab planner UI (*Dashboard*, *Applications*, *IPOs*, *Accounts*). Supports `<IPOPlanner />` (playground) and `<IPOPlanner mode="blank" />` (personal) |
+| `Walkthrough.tsx` | The 8 synced live components (`ExampleCast` … `ExampleDashboard`) used in the guided example above |
+| `styles.module.css` | Theme-aware CSS module built on Docusaurus CSS variables for automatic light/dark mode support |
+
+### Data model
+
+```text
+Person ─┬─ BankAccount (SCSB bank, UPI ID, available funds, active?)
+        └─ BrokerAccount (Zerodha, Groww, Upstox…, active?)
+
+IPO (price, lot size, open/close dates, open?)
+  └── IPOQuota[] (Retail, sHNI (UPI), optional Employee / Shareholder: minLots..maxLots)
+
+Application = Person + Broker + Bank + IPO + Quota + lots → shares, amount, status
+```
+
+### Rule constants & storage keys
+
+| Constant / Key | Value | Purpose |
+| --- | --- | --- |
+| `UPI_RETAIL_LIMIT` | `₹2,00,000` | Retail category cap |
+| `UPI_MAX_LIMIT` | `₹5,00,000` | Maximum UPI IPO bid per application |
+| `SHNI_MAX_LIMIT` | `₹10,00,000` | Upper bound of sHNI (portion above ₹5L requires non-UPI ASBA) |
+| `MAX_MANDATES_PER_BANK` | `6` | Live IPO mandates allowed per bank account |
+| `MANDATE_CUTOFF` | `5 PM on the closing day` | Last time to approve a UPI mandate |
+| `VALIDATED_SCSB_BANKS` | `54 banks` | NPCI *Customer banks live on IPO* |
+| `UPI_IPO_APPS` | `36 apps / 47 handles` | NPCI *UPI Applications live on IPO* |
+| Playground `localStorage` key | `ipo_upi_planner_v1` | Sample data workspace |
+| Personal `localStorage` key | `ipo_upi_planner_mine_v1` | Blank user workspace |
+
+<details>
+<summary>Core validation &amp; quota functions (from <code>engine.ts</code>)</summary>
+
+```ts
+/**
+ * Automatically generates UPI-eligible Retail (<= 2L) and sHNI (2L - 5L) quotas
+ * from just the IPO price and lot size.
+ */
+export function generateUpiQuotas(price: number, lotSize: number): IPOQuota[] {
+  const cost = price * lotSize;
+  if (cost <= 0) return [];
+
+  const quotas: IPOQuota[] = [];
+  const maxRetailLots = Math.floor(UPI_RETAIL_LIMIT / cost);
+
+  if (maxRetailLots >= 1) {
+    quotas.push({ id: "retail", name: "Retail", minLots: 1, maxLots: maxRetailLots });
+  }
+
+  const minShniLots = maxRetailLots + 1;
+  const maxShniLots = Math.floor(UPI_MAX_LIMIT / cost);
+
+  if (maxShniLots >= minShniLots) {
+    quotas.push({ id: "shni", name: "sHNI (UPI)", minLots: minShniLots, maxLots: maxShniLots });
+  }
+
+  return quotas;
+}
+
+/** Money needed in one bank account across every IPO bid that is currently blocking funds. */
+export function getBankUtilization(
+  bank: BankAccount,
+  applications: Application[],
+): BankUtilization {
+  const activeApps = applications.filter(
+    (app) => app.bankAccountId === bank.id && ACTIVE_MANDATE_STATUSES.includes(app.status),
+  );
+  const requiredFunds = activeApps.reduce((sum, app) => sum + app.amount, 0);
+  return {
+    bankAccountId: bank.id,
+    activeMandates: activeApps.length,
+    remainingMandates: Math.max(0, MAX_MANDATES_PER_BANK - activeApps.length),
+    mandateLimitReached: activeApps.length >= MAX_MANDATES_PER_BANK,
+    requiredFunds,
+    availableFunds: bank.availableFunds,
+    deficit: Math.max(0, requiredFunds - bank.availableFunds),
+  };
+}
+
+export function validateNewApplication(params: {
+  person: Person;
+  bank: BankAccount;
+  broker: BrokerAccount;
+  ipo: IPO;
+  quota: IPOQuota;
+  lots: number;
+  existingApps: Application[];
+}): ValidationResult {
+  const { person, bank, broker, ipo, quota, lots, existingApps } = params;
+  const errors: string[] = [];
+  const warnings: string[] = [];
+
+  const amount = ipo.price * ipo.lotSize * lots;
+
+  if (!ipo.isOpen) errors.push(`IPO "${ipo.name}" is currently closed.`);
+  if (!bank.isActive) errors.push(`Bank account (${bank.bankName}) is inactive.`);
+  if (!broker.isActive) errors.push(`Broker (${broker.brokerName}) is inactive.`);
+
+  if (lots < quota.minLots || lots > quota.maxLots) {
+    errors.push(`Lots must be between ${quota.minLots} and ${quota.maxLots} for ${quota.name}.`);
+  }
+
+  if (amount > UPI_MAX_LIMIT) {
+    errors.push(`Amount ${formatINR(amount)} exceeds the ₹5,00,000 UPI limit.`);
+  }
+
+  const sameIpo = existingApps.filter((app) => app.ipoId === ipo.id);
+
+  const bankUtil = getBankUtilization(bank, existingApps);
+  if (bankUtil.mandateLimitReached) {
+    errors.push(
+      `${bank.bankName} (${bank.upiId}) already has ${MAX_MANDATES_PER_BANK} live IPO mandates. Wait for one to finish (allotted / not allotted) or use another account.`,
+    );
+  }
+
+  if (sameIpo.some((app) => app.bankAccountId === bank.id)) {
+    warnings.push(
+      `${bank.bankName} (${bank.upiId}) is already used for ${ipo.name}. SEBI's rule is one application per bank account per IPO.`,
+    );
+  }
+
+  if (sameIpo.some((app) => app.personId === person.id && app.quotaId === quota.id)) {
+    errors.push(
+      `${person.name} already applied to ${ipo.name} in ${quota.name}. Two applications on one PAN in the same category get all of them rejected.`,
+    );
+  } else if (sameIpo.some((app) => app.personId === person.id)) {
+    warnings.push(
+      `${person.name} also has a ${ipo.name} bid in another category. That's allowed only for Employee/Shareholder reservations.`,
+    );
+  }
+
+  if (bank.personId !== person.id) {
+    warnings.push(
+      `Third-party account: ${bank.bankName} belongs to someone else. SEBI's rules say such bids are liable for rejection.`,
+    );
+  }
+
+  if (bankUtil.requiredFunds + amount > bank.availableFunds) {
+    const shortfall = bankUtil.requiredFunds + amount - bank.availableFunds;
+    warnings.push(
+      `Not enough money in ${bank.bankName}: add ${formatINR(shortfall)} before approving the mandate, or the block will fail.`,
+    );
+  }
+
+  if (!findUpiIpoApp(bank.upiId)) {
+    warnings.push(
+      `UPI handle "${upiHandle(bank.upiId) || bank.upiId}" is not on NPCI's list of apps live on IPO, so the mandate may never arrive.`,
+    );
+  }
+
+  return { errors, warnings };
+}
+```
+
+</details>
+
+To reuse the engine in another React or Next.js app, import `engine.ts` (and optionally `optimizer.ts`) and build your UI on top of `validateNewApplication()`, `getBankUtilization()`, and `summarize()`.
+

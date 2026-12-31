@@ -1,5 +1,11 @@
 # IPO Application Planner — Comprehensive Product Plan
 
+:::info Built
+A working UPI version of this plan is live at [IPO UPI Planner](/docs/tools/ipo-application-planner). It includes
+the researched IPO rules, a guided example, a sample playground and a blank planner for your own data. This page
+keeps the original, wider product plan, which includes ideas not built yet.
+:::
+
 ## 1. Objective
 
 Create a scanner for it when you scan a symbol of the stock it gives you few details like the ipo price what was it and when it went public and do you want to add it to your portfolio or just add it to you virtual portfolio.

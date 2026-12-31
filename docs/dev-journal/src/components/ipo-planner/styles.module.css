@@ -1,18 +1,18 @@
 .shell {
   border: 1px solid var(--ifm-color-emphasis-300);
-  border-radius: 16px;
+  border-radius: var(--ifm-card-border-radius, 12px);
   background: var(--ifm-background-surface-color);
-  padding: 1.5rem;
+  padding: 1.25rem;
   margin: 1.5rem 0;
-  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.05);
 }
 
-.header {
+.header,
+.rowBetween {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 1rem;
+  align-items: center;
+  gap: 0.75rem;
 }
 
 .label {
@@ -22,15 +22,13 @@
   color: var(--ifm-color-emphasis-600);
 }
 
-.subtitle {
-  color: var(--ifm-color-emphasis-700);
-  margin-top: 0.25rem;
-  max-width: 44rem;
+.title {
+  margin: 0.25rem 0 0.75rem;
 }
 
-.toolbar {
-  display: flex;
-  gap: 0.5rem;
+.subtitle {
+  color: var(--ifm-color-emphasis-700);
+  margin: 0;
 }
 
 /* Tabs */
@@ -39,7 +37,7 @@
   flex-wrap: wrap;
   gap: 0.25rem;
   border-bottom: 1px solid var(--ifm-color-emphasis-300);
-  margin: 1.25rem 0 1rem;
+  margin: 1rem 0;
 }
 
 .tab {
@@ -49,7 +47,7 @@
   padding: 0.5rem 0.9rem;
   margin-bottom: -1px;
   font-size: 0.9rem;
-  color: var(--ifm-color-emphasis-600);
+  color: var(--ifm-color-emphasis-700);
   cursor: pointer;
 }
 
@@ -59,11 +57,27 @@
   font-weight: 600;
 }
 
-/* Layout helpers */
+/* Layout */
 .stack {
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+
+.stack p,
+.card p {
+  margin: 0;
+}
+
+.stackTight {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.stackTight :global(.alert) {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
 }
 
 .row {
@@ -81,38 +95,77 @@
 }
 
 .card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
   border: 1px solid var(--ifm-color-emphasis-200);
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 1rem;
   background: var(--ifm-background-color);
 }
 
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 0.75rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
 .muted {
-  color: var(--ifm-color-emphasis-600);
-  font-size: 0.85rem;
+  color: var(--ifm-color-emphasis-700);
+  font-size: 0.8rem;
 }
 
-.ipoName {
-  font-weight: 600;
-  margin-bottom: 0.35rem;
+.calc {
+  font-size: 0.9rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid var(--ifm-color-primary);
+  background: var(--ifm-color-emphasis-100);
+  border-radius: 4px;
 }
 
-/* Inputs */
+.math {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.danger {
+  color: var(--ifm-color-danger-dark);
+}
+
+.success {
+  color: var(--ifm-color-success-dark);
+}
+
+.dim {
+  opacity: 0.5;
+}
+
+/* Inputs & buttons */
 .input {
   padding: 0.4rem 0.55rem;
-  border-radius: 8px;
+  border-radius: 6px;
   border: 1px solid var(--ifm-color-emphasis-300);
   background: var(--ifm-background-color);
   color: inherit;
   font-size: 0.85rem;
+  min-width: 0;
 }
 
-/* Buttons */
+.narrow {
+  width: 6.5rem;
+}
+
 .btn,
 .btnPrimary,
 .btnDanger {
-  padding: 0.45rem 0.9rem;
-  border-radius: 8px;
+  padding: 0.4rem 0.85rem;
+  border-radius: 6px;
   font-size: 0.85rem;
   cursor: pointer;
   border: 1px solid var(--ifm-color-emphasis-300);
@@ -120,117 +173,102 @@
   color: inherit;
 }
 
-.btn:hover {
+.btn:hover:not(:disabled) {
   background: var(--ifm-color-emphasis-100);
 }
 
 .btnPrimary {
   background: var(--ifm-color-primary);
   border-color: var(--ifm-color-primary);
-  color: #fff;
+  color: var(--ifm-color-white);
 }
 
+.btn:disabled,
 .btnPrimary:disabled {
-  opacity: 0.6;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
 .btnDanger {
-  border-color: #e0a0a0;
-  color: #d93025;
+  border-color: var(--ifm-color-danger-light);
+  color: var(--ifm-color-danger-dark);
 }
 
 .btnDanger:hover {
-  background: rgba(217, 48, 37, 0.08);
-}
-
-/* Badges & chips */
-.badge {
-  display: inline-block;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  background: var(--ifm-color-emphasis-200);
-  color: var(--ifm-color-emphasis-800);
-  font-size: 0.75rem;
-}
-
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
-}
-
-.chip {
-  border: 1px solid var(--ifm-color-emphasis-300);
-  border-radius: 999px;
-  padding: 0.3rem 0.7rem;
-  font-size: 0.8rem;
-  cursor: pointer;
-  background: var(--ifm-background-color);
-  color: inherit;
-}
-
-.chipOn {
-  background: var(--ifm-color-primary);
-  border-color: var(--ifm-color-primary);
-  color: #fff;
-}
-
-.quotaChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  border: 1px solid var(--ifm-color-emphasis-300);
-  border-radius: 8px;
-  padding: 0.3rem 0.55rem;
-  font-size: 0.8rem;
-}
-
-.quotaOn {
-  border-color: var(--ifm-color-primary);
+  background: var(--ifm-color-danger-contrast-background);
 }
 
 /* Metrics */
 .metrics {
   display: flex;
   flex-wrap: wrap;
-  gap: 1rem;
-  margin: 0.75rem 0;
+  gap: 0.75rem;
 }
 
 .metric {
   display: flex;
   flex-direction: column;
-  min-width: 110px;
+  min-width: 120px;
   border: 1px solid var(--ifm-color-emphasis-200);
   border-radius: 8px;
   padding: 0.5rem 0.75rem;
+  background: var(--ifm-background-color);
 }
 
 .metric strong {
   font-size: 1.05rem;
 }
 
-/* Plan list */
-.planList {
+/* Mandate slots */
+.mandates {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.8rem;
+}
+
+.slot {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  border: 1px solid var(--ifm-color-emphasis-400);
+}
+
+.slotUsed {
+  background: var(--ifm-color-primary);
+  border-color: var(--ifm-color-primary);
+}
+
+.mandates > span:last-child {
+  margin-left: 0.35rem;
+}
+
+/* Lists & tables */
+.list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.planList li {
+.list li {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 1rem;
-  padding: 0.35rem 0;
-  border-bottom: 1px solid var(--ifm-color-emphasis-100);
-  font-size: 0.85rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--ifm-color-emphasis-200);
+  font-size: 0.875rem;
 }
 
-/* Table */
+.tableWrap {
+  overflow-x: auto;
+}
+
 .table {
+  display: table;
   width: 100%;
+  margin: 0;
   border-collapse: collapse;
   font-size: 0.85rem;
 }
@@ -239,11 +277,50 @@
 .table td {
   text-align: left;
   padding: 0.4rem 0.5rem;
+  border: none;
   border-bottom: 1px solid var(--ifm-color-emphasis-200);
   white-space: nowrap;
 }
 
+.table tr {
+  background: none;
+  border: none;
+}
+
 .table th {
-  color: var(--ifm-color-emphasis-600);
+  color: var(--ifm-color-emphasis-700);
   font-weight: 600;
+}
+
+/* Guided example */
+.example {
+  margin: 0.5rem 0 1.5rem;
+  background: var(--ifm-background-surface-color);
+}
+
+.statusFlow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip {
+  border: 1px solid var(--ifm-color-emphasis-300);
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+  background: var(--ifm-background-color);
+  color: inherit;
+}
+
+.chipActive {
+  border-style: dashed;
+  border-color: var(--ifm-color-primary);
+}
+
+.chipOn {
+  background: var(--ifm-color-primary);
+  border-color: var(--ifm-color-primary);
+  color: var(--ifm-color-white);
 }

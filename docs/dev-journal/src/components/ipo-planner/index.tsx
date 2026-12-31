@@ -1,463 +1,125 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
 import BrowserOnly from "@docusaurus/BrowserOnly";
-
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ACTIVE_MANDATE_STATUSES,
+  EMPTY_STATE,
+  MANDATE_CUTOFF,
+  MAX_MANDATES_PER_BANK,
+  SAMPLE_STATE,
+  STATUS_LABELS,
+  STATUS_ORDER,
+  UPI_MAX_LIMIT,
+  UPI_IPO_APPS,
+  VALIDATED_SCSB_BANKS,
+  buildApplication,
+  findUpiIpoApp,
+  formatINR,
+  generateSpecialQuota,
+  generateUpiQuotas,
+  getBankUtilization,
+  lotCost,
+  summarize,
+  toCsv,
+  toShareText,
+  uid,
+  upiHandle,
+  validateNewApplication,
+  type ApplicationStatus,
+  type IPO,
+  type IpoStoreState,
+} from "./engine";
 import styles from "./styles.module.css";
 
-/* ------------------------------------------------------------------ */
-/* Types                                                              */
-/* ------------------------------------------------------------------ */
+export const STORAGE_KEY = "ipo_upi_planner_v1";
+export const BLANK_STORAGE_KEY = "ipo_upi_planner_mine_v1";
+export const LOAD_EVENT = "ipo-planner:load";
 
-type Eligibility = "eligible" | "not-eligible" | "unknown";
+type Update = (fn: (s: IpoStoreState) => IpoStoreState) => void;
 
-type Person = { id: string; name: string; active: boolean };
-
-type Account = {
-  id: string;
-  personId: string;
-  bank: string;
-  broker: string;
-  availableFunds: number;
-  active: boolean;
-};
-
-type Quota = {
-  id: string;
-  name: string;
-  minLots: number;
-  maxLots: number;
-  eligibility: Eligibility;
-};
-
-type IPO = {
-  id: string;
-  name: string;
-  price: number;
-  lotSize: number;
-  quotas: Quota[];
-  archived: boolean;
-};
-
-type ApplicationStatus =
-  | "draft"
-  | "applied"
-  | "mandate-pending"
-  | "allotted"
-  | "not-allotted";
-
-type Application = {
-  id: string;
-  accountId: string;
-  ipoId: string;
-  quotaId: string;
-  lots: number;
-  amount: number;
-  status: ApplicationStatus;
-};
-
-type AppData = {
-  people: Person[];
-  accounts: Account[];
-  ipos: IPO[];
-  applications: Application[];
-};
-
-/* ------------------------------------------------------------------ */
-/* Helpers                                                            */
-/* ------------------------------------------------------------------ */
-
-const STORAGE_KEY = "ipo-planner-docs:v1";
-
-const uid = (p = "id") =>
-  `${p}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-
-const fmt = (n: number) =>
-  "₹" + Math.round(Number.isFinite(n) ? n : 0).toLocaleString("en-IN");
-
-const appAmount = (ipo: IPO, lots: number) => ipo.price * ipo.lotSize * lots;
-
-const STATUS_LABELS: Record<ApplicationStatus, string> = {
-  draft: "Draft",
-  applied: "Applied",
-  "mandate-pending": "Mandate Pending",
-  allotted: "Allotted",
-  "not-allotted": "Not Allotted",
-};
-
-/* ------------------------------------------------------------------ */
-/* Sample data                                                        */
-/* ------------------------------------------------------------------ */
-
-const SAMPLE: AppData = {
-  people: [
-    { id: "p_rahul", name: "Rahul", active: true },
-    { id: "p_kiran", name: "Kiran", active: true },
-    { id: "p_naren", name: "Narendra", active: true },
-    { id: "p_miral", name: "Miral", active: true },
-  ],
-  accounts: [
-    {
-      id: "a1",
-      personId: "p_rahul",
-      bank: "SBI",
-      broker: "Zerodha",
-      availableFunds: 100000,
-      active: true,
-    },
-    {
-      id: "a2",
-      personId: "p_rahul",
-      bank: "HDFC",
-      broker: "Groww",
-      availableFunds: 50000,
-      active: true,
-    },
-    {
-      id: "a3",
-      personId: "p_kiran",
-      bank: "ICICI",
-      broker: "Zerodha",
-      availableFunds: 300000,
-      active: true,
-    },
-    {
-      id: "a4",
-      personId: "p_naren",
-      bank: "ICICI",
-      broker: "Groww",
-      availableFunds: 250000,
-      active: true,
-    },
-    {
-      id: "a5",
-      personId: "p_miral",
-      bank: "Axis",
-      broker: "Upstox",
-      availableFunds: 200000,
-      active: true,
-    },
-  ],
-  ipos: [
-    {
-      id: "i_lumino",
-      name: "Lumino",
-      price: 3731,
-      lotSize: 4,
-      archived: false,
-      quotas: [
-        {
-          id: "q_l_small",
-          name: "Small",
-          minLots: 1,
-          maxLots: 13,
-          eligibility: "eligible",
-        },
-        {
-          id: "q_l_shni",
-          name: "SHNI",
-          minLots: 14,
-          maxLots: 67,
-          eligibility: "eligible",
-        },
-      ],
-    },
-    {
-      id: "i_esds",
-      name: "ESDS",
-      price: 3646,
-      lotSize: 4,
-      archived: false,
-      quotas: [
-        {
-          id: "q_e_small",
-          name: "Small",
-          minLots: 1,
-          maxLots: 13,
-          eligibility: "eligible",
-        },
-        {
-          id: "q_e_shni",
-          name: "SHNI",
-          minLots: 14,
-          maxLots: 67,
-          eligibility: "eligible",
-        },
-      ],
-    },
-  ],
-  applications: [],
-};
-
-const EMPTY: AppData = { people: [], accounts: [], ipos: [], applications: [] };
-
-/* ------------------------------------------------------------------ */
-/* Optimizer                                                          */
-/* ------------------------------------------------------------------ */
-
-type OptConfig = { ipoId: string; quotaId: string; lots: number };
-
-type PlannedApp = {
-  accountId: string;
-  personId: string;
-  ipoId: string;
-  quotaId: string;
-  lots: number;
-  amount: number;
-  label: string;
-};
-
-type Solution = {
-  id: string;
-  title: string;
-  description: string;
-  applications: PlannedApp[];
-  totalAmount: number;
-  totalApplications: number;
-  budgetLeft: number;
-};
-
-function buildCandidates(
-  data: AppData,
-  accountIds: string[],
-  configs: OptConfig[],
-): PlannedApp[] {
-  const out: PlannedApp[] = [];
-  for (const accId of accountIds) {
-    const acc = data.accounts.find((a) => a.id === accId);
-    if (!acc || !acc.active) continue;
-    for (const cfg of configs) {
-      const ipo = data.ipos.find((i) => i.id === cfg.ipoId);
-      if (!ipo || ipo.archived) continue;
-      const quota = ipo.quotas.find((q) => q.id === cfg.quotaId);
-      if (!quota) continue;
-      const lots = Math.max(cfg.lots, quota.minLots);
-      const amount = appAmount(ipo, lots);
-      const person = data.people.find((p) => p.id === acc.personId);
-      out.push({
-        accountId: acc.id,
-        personId: acc.personId,
-        ipoId: ipo.id,
-        quotaId: quota.id,
-        lots,
-        amount,
-        label: `${person?.name ?? "?"} · ${acc.bank}/${acc.broker} · ${ipo.name} · ${quota.name} · ${lots} lot(s)`,
-      });
-    }
-  }
-  return out;
-}
-
-function roundRobin(sorted: PlannedApp[]): PlannedApp[] {
-  const byPerson = new Map<string, PlannedApp[]>();
-  for (const c of sorted) {
-    const arr = byPerson.get(c.personId) ?? [];
-    arr.push(c);
-    byPerson.set(c.personId, arr);
-  }
-  const buckets = Array.from(byPerson.values());
-  const out: PlannedApp[] = [];
-  let i = 0;
-  let added = true;
-  while (added) {
-    added = false;
-    for (const b of buckets) {
-      if (i < b.length) {
-        out.push(b[i]);
-        added = true;
-      }
-    }
-    i++;
-  }
-  return out;
-}
-
-function optimize(
-  data: AppData,
-  opts: {
-    totalBudget?: number;
-    accountIds: string[];
-    configs: OptConfig[];
-    oneAppPerPersonPerIpo: boolean;
-  },
-): Solution[] {
-  const candidates = buildCandidates(data, opts.accountIds, opts.configs);
-  if (candidates.length === 0) return [];
-
-  const accountFunds = new Map<string, number>();
-  for (const id of opts.accountIds) {
-    const acc = data.accounts.find((a) => a.id === id);
-    accountFunds.set(id, acc ? acc.availableFunds : 0);
-  }
-  const globalBudget =
-    opts.totalBudget != null && opts.totalBudget > 0
-      ? opts.totalBudget
-      : Array.from(accountFunds.values()).reduce((s, v) => s + v, 0);
-
-  const strategies: {
-    title: string;
-    desc: string;
-    sorter: (a: PlannedApp, b: PlannedApp) => number;
-    rr?: boolean;
-  }[] = [
-    {
-      title: "Max applications (cheapest first)",
-      desc: "Fits the most applications by preferring lower-cost ones.",
-      sorter: (a, b) => a.amount - b.amount,
-    },
-    {
-      title: "Max capital deployed",
-      desc: "Uses as much of your budget as possible, biggest first.",
-      sorter: (a, b) => b.amount - a.amount,
-    },
-    {
-      title: "Spread across people",
-      desc: "Rotates across people/accounts for wider coverage.",
-      sorter: (a, b) => a.amount - b.amount,
-      rr: true,
-    },
-  ];
-
-  const solutions: Solution[] = [];
-  strategies.forEach((strat, idx) => {
-    const funds = new Map(accountFunds);
-    let budget = globalBudget;
-    let ordered = [...candidates].sort(strat.sorter);
-    if (strat.rr) ordered = roundRobin(ordered);
-    const chosen: PlannedApp[] = [];
-    const usedPersonIpo = new Set<string>();
-    const seenAccountIpo = new Set<string>();
-
-    for (const c of ordered) {
-      const key = `${c.personId}|${c.ipoId}`;
-      if (opts.oneAppPerPersonPerIpo && usedPersonIpo.has(key)) continue;
-      const acctIpo = `${c.accountId}|${c.ipoId}`;
-      if (seenAccountIpo.has(acctIpo)) continue;
-      const avail = funds.get(c.accountId) ?? 0;
-      if (c.amount > avail || c.amount > budget) continue;
-      funds.set(c.accountId, avail - c.amount);
-      budget -= c.amount;
-      usedPersonIpo.add(key);
-      seenAccountIpo.add(acctIpo);
-      chosen.push(c);
-    }
-    const totalAmount = chosen.reduce((s, a) => s + a.amount, 0);
-    solutions.push({
-      id: `sol_${idx}`,
-      title: strat.title,
-      description: strat.desc,
-      applications: chosen,
-      totalAmount,
-      totalApplications: chosen.length,
-      budgetLeft: globalBudget - totalAmount,
-    });
-  });
-
-  const seen = new Set<string>();
-  const unique = solutions.filter((s) => {
-    const sig = s.applications
-      .map((a) => `${a.accountId}:${a.ipoId}:${a.lots}`)
-      .sort()
-      .join("|");
-    if (seen.has(sig)) return false;
-    seen.add(sig);
-    return true;
-  });
-  return unique.sort(
-    (a, b) =>
-      b.totalApplications - a.totalApplications ||
-      b.totalAmount - a.totalAmount,
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Store hook                                                         */
-/* ------------------------------------------------------------------ */
-
-function useStore() {
-  const [data, setData] = useState<AppData>(SAMPLE);
-  const [ready, setReady] = useState(false);
+function useIpoStore(storageKey: string, initial: IpoStoreState, acceptExample: boolean) {
+  const [state, setState] = useState<IpoStoreState>(initial);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const p = JSON.parse(raw);
-        setData({
-          people: p.people ?? [],
-          accounts: p.accounts ?? [],
-          ipos: p.ipos ?? [],
-          applications: p.applications ?? [],
-        });
-      }
+      const raw = localStorage.getItem(storageKey);
+      if (raw) setState({ ...EMPTY_STATE, ...JSON.parse(raw) });
     } catch {
-      /* ignore */
+      /* corrupted storage: keep sample */
     }
-    setReady(true);
+    setLoaded(true);
+    if (!acceptExample) return;
+    const onLoad = (e: Event) => setState((e as CustomEvent<IpoStoreState>).detail);
+    window.addEventListener(LOAD_EVENT, onLoad);
+    return () => window.removeEventListener(LOAD_EVENT, onLoad);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
-    if (!ready) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      /* ignore */
-    }
-  }, [data, ready]);
+    if (loaded) localStorage.setItem(storageKey, JSON.stringify(state));
+  }, [state, loaded, storageKey]);
 
-  const update = useCallback(
-    (fn: (d: AppData) => AppData) => setData((d) => fn(d)),
-    [],
-  );
-  const replaceAll = useCallback((d: AppData) => setData(d), []);
-  return { data, update, replaceAll };
+  const update: Update = useCallback((fn) => setState((s) => fn(s)), []);
+  return { state, setState, update };
 }
 
-/* ------------------------------------------------------------------ */
-/* Main component                                                     */
-/* ------------------------------------------------------------------ */
+type Tab = "dashboard" | "applications" | "ipos" | "accounts";
 
-type Tab = "optimizer" | "people" | "ipos" | "applications";
+const TABS: [Tab, string][] = [
+  ["dashboard", "Dashboard"],
+  ["applications", "Applications"],
+  ["ipos", "IPOs"],
+  ["accounts", "Accounts"],
+];
 
-function Planner() {
-  const { data, update, replaceAll } = useStore();
-  const [tab, setTab] = useState<Tab>("optimizer");
+type PlannerProps = {
+  /** "sample" starts with demo data; "blank" starts empty for your own upcoming IPOs. */
+  mode?: "sample" | "blank";
+};
+
+function Planner({ mode = "sample" }: PlannerProps) {
+  const blank = mode === "blank";
+  const { state, setState, update } = useIpoStore(
+    blank ? BLANK_STORAGE_KEY : STORAGE_KEY,
+    blank ? EMPTY_STATE : SAMPLE_STATE,
+    !blank,
+  );
+  const [tab, setTab] = useState<Tab>(blank ? "accounts" : "dashboard");
 
   return (
-    <div className={styles.shell}>
+    <div className={styles.shell} id={blank ? "ipo-blank-planner" : "ipo-live-planner"}>
       <div className={styles.header}>
         <div>
-          <div className={styles.label}>Interactive demo</div>
-          <h3 style={{ margin: "0.25rem 0 0" }}>IPO Application Planner</h3>
-          <p className={styles.subtitle} style={{ marginBottom: 0 }}>
-            Edit people, accounts and IPOs, then let the optimizer suggest the
-            best way to apply within your budget. Saved in your browser.
+          <div className={styles.label}>{blank ? "Your planner" : "Playground"}</div>
+          <h3 className={styles.title}>{blank ? "IPO UPI Planner: your data" : "IPO UPI Planner: sample data"}</h3>
+          <p className={styles.subtitle}>
+            {blank
+              ? "Starts empty. Add your people, banks, brokers and upcoming IPOs."
+              : "Pre-filled demo. Experiment freely."}{" "}
+            Saved only in this browser (<code>localStorage</code>).
           </p>
         </div>
-        <div className={styles.toolbar}>
-          <button className={styles.btn} onClick={() => replaceAll(SAMPLE)}>
-            Reset sample
-          </button>
+        <div className={styles.row}>
+          {!blank && (
+            <button className={styles.btn} onClick={() => setState(SAMPLE_STATE)}>
+              Reset sample
+            </button>
+          )}
           <button
             className={styles.btn}
-            onClick={() => {
-              if (confirm("Clear all data?")) replaceAll(EMPTY);
-            }}
+            onClick={() => confirm("Clear all data?") && setState(EMPTY_STATE)}
           >
             Clear
           </button>
         </div>
       </div>
 
-      <div className={styles.tabs}>
-        {(
-          [
-            ["optimizer", "Optimizer"],
-            ["people", "People & Accounts"],
-            ["ipos", "IPOs"],
-            ["applications", "Applications"],
-          ] as [Tab, string][]
-        ).map(([id, label]) => (
+      <div className={styles.tabs} role="tablist">
+        {TABS.map(([id, label]) => (
           <button
             key={id}
+            role="tab"
+            aria-selected={tab === id}
             className={`${styles.tab} ${tab === id ? styles.tabActive : ""}`}
             onClick={() => setTab(id)}
           >
@@ -466,823 +128,835 @@ function Planner() {
         ))}
       </div>
 
-      {tab === "optimizer" && <OptimizerTab data={data} update={update} />}
-      {tab === "people" && <PeopleTab data={data} update={update} />}
-      {tab === "ipos" && <IposTab data={data} update={update} />}
-      {tab === "applications" && (
-        <ApplicationsTab data={data} update={update} />
-      )}
+      {tab === "dashboard" && <DashboardTab state={state} />}
+      {tab === "applications" && <ApplicationsTab state={state} update={update} />}
+      {tab === "ipos" && <IposTab state={state} update={update} />}
+      {tab === "accounts" && <AccountsTab state={state} update={update} />}
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Optimizer tab                                                      */
-/* ------------------------------------------------------------------ */
+/* ---------------------------- Dashboard ---------------------------- */
 
-function OptimizerTab({
-  data,
-  update,
-}: {
-  data: AppData;
-  update: (fn: (d: AppData) => AppData) => void;
-}) {
-  const activeIpos = data.ipos.filter((i) => !i.archived);
-  const activeAccounts = data.accounts.filter((a) => a.active);
+function DashboardTab({ state }: { state: IpoStoreState }) {
+  const s = useMemo(() => summarize(state), [state]);
+  const pending = state.applications.filter((a) => a.status === "MANDATE_PENDING");
+  const [copied, setCopied] = useState("");
 
-  const [useAccountFunds, setUseAccountFunds] = useState(true);
-  const [budget, setBudget] = useState("");
-  const [oneApp, setOneApp] = useState(true);
-  const [accountIds, setAccountIds] = useState<string[]>(
-    activeAccounts.map((a) => a.id),
-  );
-  const [configs, setConfigs] = useState<OptConfig[]>([]);
-  const [solutions, setSolutions] = useState<Solution[]>([]);
-  const [applied, setApplied] = useState<string | null>(null);
-
-  const toggleAccount = (id: string) =>
-    setAccountIds((ids) =>
-      ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id],
-    );
-
-  const toggleQuota = (ipoId: string, quotaId: string, lots: number) =>
-    setConfigs((cfgs) => {
-      const exists = cfgs.find(
-        (c) => c.ipoId === ipoId && c.quotaId === quotaId,
-      );
-      return exists
-        ? cfgs.filter((c) => !(c.ipoId === ipoId && c.quotaId === quotaId))
-        : [...cfgs, { ipoId, quotaId, lots }];
-    });
-
-  const setLots = (ipoId: string, quotaId: string, lots: number) =>
-    setConfigs((cfgs) =>
-      cfgs.map((c) =>
-        c.ipoId === ipoId && c.quotaId === quotaId ? { ...c, lots } : c,
-      ),
-    );
-
-  const selectedBudget = useMemo(() => {
-    if (!useAccountFunds && budget) return Number(budget);
-    return accountIds.reduce(
-      (s, id) =>
-        s + (data.accounts.find((a) => a.id === id)?.availableFunds ?? 0),
-      0,
-    );
-  }, [useAccountFunds, budget, accountIds, data.accounts]);
-
-  const run = () => {
-    setSolutions(
-      optimize(data, {
-        totalBudget: !useAccountFunds && budget ? Number(budget) : undefined,
-        accountIds,
-        configs,
-        oneAppPerPersonPerIpo: oneApp,
-      }),
-    );
-    setApplied(null);
+  const copy = async () => {
+    await navigator.clipboard.writeText(toShareText(state));
+    setCopied("Copied for WhatsApp / Teams");
+    setTimeout(() => setCopied(""), 2000);
   };
 
-  const applySolution = (sol: Solution) => {
-    const apps: Application[] = sol.applications.map((pa) => ({
-      id: uid("app"),
-      accountId: pa.accountId,
-      ipoId: pa.ipoId,
-      quotaId: pa.quotaId,
-      lots: pa.lots,
-      amount: pa.amount,
-      status: "draft",
-    }));
-    update((d) => ({ ...d, applications: [...d.applications, ...apps] }));
-    setApplied(sol.id);
+  const downloadCsv = () => {
+    const blob = new Blob([toCsv(state)], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "ipo-upi-plan.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
   };
-
-  const canRun = accountIds.length > 0 && configs.length > 0;
 
   return (
     <div className={styles.stack}>
-      <section className={styles.card}>
-        <strong>1. Budget</strong>
-        <div className={styles.row} style={{ marginTop: "0.5rem" }}>
-          <label className={styles.inline}>
-            <input
-              type="radio"
-              checked={useAccountFunds}
-              onChange={() => setUseAccountFunds(true)}
-            />
-            Use each account&apos;s funds
-          </label>
-          <label className={styles.inline}>
-            <input
-              type="radio"
-              checked={!useAccountFunds}
-              onChange={() => setUseAccountFunds(false)}
-            />
-            Single total budget
-          </label>
-          {!useAccountFunds && (
-            <input
-              className={styles.input}
-              style={{ width: 160 }}
-              type="number"
-              placeholder="Total ₹"
-              value={budget}
-              onChange={(e) => setBudget(e.target.value)}
-            />
-          )}
-          <span className={styles.badge}>Budget: {fmt(selectedBudget)}</span>
-        </div>
-        <label className={styles.inline} style={{ marginTop: "0.5rem" }}>
-          <input
-            type="checkbox"
-            checked={oneApp}
-            onChange={(e) => setOneApp(e.target.checked)}
-          />
-          Max one application per person per IPO
-        </label>
-      </section>
+      <div className={styles.metrics}>
+        <Metric label="Active IPOs" value={String(s.activeIpos)} />
+        <Metric label="Applications" value={String(s.totalApplications)} />
+        <Metric label="Total required" value={formatINR(s.totalRequired)} />
+        <Metric label="Total available" value={formatINR(s.totalAvailable)} />
+        <Metric
+          label="Net remaining"
+          value={formatINR(s.netRemaining)}
+          tone={s.netRemaining < 0 ? "danger" : "success"}
+        />
+      </div>
 
-      <section className={styles.card}>
-        <strong>2. Accounts to use</strong>
-        <div className={styles.chips}>
-          {activeAccounts.map((a) => {
-            const p = data.people.find((x) => x.id === a.personId);
-            const on = accountIds.includes(a.id);
+      <div>
+        <strong>Bank funding &amp; mandates</strong>
+        <p className={styles.muted}>
+          Only Applied → Allotment Pending bids block money and use 1 of the bank&apos;s {MAX_MANDATES_PER_BANK} mandate slots.
+        </p>
+        <BankTable state={state} />
+      </div>
+
+      {pending.length > 0 && (
+        <div className="alert alert--warning">
+          {pending.length} mandate(s) waiting for approval. Approve them in the UPI app before {MANDATE_CUTOFF}:{" "}
+          {pending.map((a) => {
+            const ipo = state.ipos.find((i) => i.id === a.ipoId);
+            const who = state.people.find((p) => p.id === a.personId)?.name;
+            return `${who} · ${ipo?.name}${ipo?.closeDate ? ` (closes ${ipo.closeDate})` : ""}`;
+          }).join(", ")}
+        </div>
+      )}
+
+      <div className={styles.row}>
+        <button className={styles.btnPrimary} onClick={copy} disabled={!state.applications.length}>
+          Copy for WhatsApp
+        </button>
+        <button className={styles.btn} onClick={downloadCsv} disabled={!state.applications.length}>
+          Export CSV
+        </button>
+        {copied && <span className={styles.muted}>{copied}</span>}
+      </div>
+    </div>
+  );
+}
+
+export function BankTable({ state }: { state: IpoStoreState }) {
+  if (!state.banks.length) return <p className={styles.muted}>No bank accounts yet.</p>;
+  return (
+    <div className={styles.tableWrap}>
+      <table className={styles.table}>
+        <thead>
+          <tr>
+            <th>Bank</th>
+            <th>Owner</th>
+            <th>Required</th>
+            <th>Available</th>
+            <th>Deficit</th>
+            <th>Mandates</th>
+          </tr>
+        </thead>
+        <tbody>
+          {state.banks.map((b) => {
+            const u = getBankUtilization(b, state.applications);
             return (
-              <button
-                key={a.id}
-                className={`${styles.chip} ${on ? styles.chipOn : ""}`}
-                onClick={() => toggleAccount(a.id)}
-              >
-                {p?.name} · {a.bank}/{a.broker} · {fmt(a.availableFunds)}
-              </button>
+              <tr key={b.id} className={b.isActive ? "" : styles.dim}>
+                <td>
+                  {b.bankName}
+                  <div className={styles.muted}>{b.upiId}</div>
+                </td>
+                <td>{state.people.find((p) => p.id === b.personId)?.name ?? "—"}</td>
+                <td>{formatINR(u.requiredFunds)}</td>
+                <td>{formatINR(u.availableFunds)}</td>
+                <td className={u.deficit > 0 ? styles.danger : ""}>
+                  {u.deficit > 0 ? formatINR(u.deficit) : "—"}
+                </td>
+                <td>
+                  <MandateBar used={u.activeMandates} />
+                </td>
+              </tr>
             );
           })}
-          {activeAccounts.length === 0 && (
-            <span className={styles.muted}>No active accounts.</span>
-          )}
-        </div>
-      </section>
-
-      <section className={styles.card}>
-        <strong>3. IPOs &amp; quotas</strong>
-        <div className={styles.stack} style={{ marginTop: "0.5rem" }}>
-          {activeIpos.map((ipo) => (
-            <div key={ipo.id}>
-              <div className={styles.ipoName}>
-                {ipo.name}{" "}
-                <span className={styles.muted}>
-                  (1 lot = {fmt(ipo.price * ipo.lotSize)})
-                </span>
-              </div>
-              <div className={styles.chips}>
-                {ipo.quotas.map((q) => {
-                  const cfg = configs.find(
-                    (c) => c.ipoId === ipo.id && c.quotaId === q.id,
-                  );
-                  const on = !!cfg;
-                  const lots = cfg?.lots ?? q.minLots;
-                  return (
-                    <div
-                      key={q.id}
-                      className={`${styles.quotaChip} ${on ? styles.quotaOn : ""}`}
-                    >
-                      <label className={styles.inline}>
-                        <input
-                          type="checkbox"
-                          checked={on}
-                          onChange={() => toggleQuota(ipo.id, q.id, q.minLots)}
-                        />
-                        {q.name}
-                      </label>
-                      {on && (
-                        <>
-                          <span className={styles.muted}>lots</span>
-                          <input
-                            className={styles.input}
-                            style={{ width: 56 }}
-                            type="number"
-                            min={q.minLots}
-                            max={q.maxLots || undefined}
-                            value={lots}
-                            onChange={(e) =>
-                              setLots(
-                                ipo.id,
-                                q.id,
-                                Number(e.target.value) || q.minLots,
-                              )
-                            }
-                          />
-                          <span className={styles.muted}>
-                            ={fmt(appAmount(ipo, lots))}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-          {activeIpos.length === 0 && (
-            <span className={styles.muted}>No active IPOs.</span>
-          )}
-        </div>
-      </section>
-
-      <button className={styles.btnPrimary} disabled={!canRun} onClick={run}>
-        Calculate optimal plans
-      </button>
-
-      {solutions.length > 0 && (
-        <div className={styles.stack}>
-          <strong>Suggested plans — choose one</strong>
-          {solutions.map((sol) => (
-            <section key={sol.id} className={styles.card}>
-              <div className={styles.header}>
-                <div>
-                  <strong>{sol.title}</strong>
-                  <p className={styles.muted} style={{ margin: "0.25rem 0 0" }}>
-                    {sol.description}
-                  </p>
-                </div>
-                <button
-                  className={styles.btnPrimary}
-                  disabled={applied === sol.id}
-                  onClick={() => applySolution(sol)}
-                >
-                  {applied === sol.id ? "Applied ✓" : "Use this plan"}
-                </button>
-              </div>
-              <div className={styles.metrics}>
-                <Metric
-                  label="Applications"
-                  value={String(sol.totalApplications)}
-                />
-                <Metric label="Capital used" value={fmt(sol.totalAmount)} />
-                <Metric label="Budget left" value={fmt(sol.budgetLeft)} />
-              </div>
-              {sol.applications.length === 0 ? (
-                <p className={styles.muted}>Nothing fits this budget.</p>
-              ) : (
-                <ul className={styles.planList}>
-                  {sol.applications.map((a, i) => (
-                    <li key={i}>
-                      <span>{a.label}</span>
-                      <strong>{fmt(a.amount)}</strong>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          ))}
-        </div>
-      )}
+        </tbody>
+      </table>
     </div>
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+export function MandateBar({ used }: { used: number }) {
+  return (
+    <span className={styles.mandates} title={`${used} of ${MAX_MANDATES_PER_BANK} mandates used`}>
+      {Array.from({ length: MAX_MANDATES_PER_BANK }, (_, i) => (
+        <span key={i} className={`${styles.slot} ${i < used ? styles.slotUsed : ""}`} />
+      ))}
+      <span className={used >= MAX_MANDATES_PER_BANK ? styles.danger : ""}>
+        {used} / {MAX_MANDATES_PER_BANK}
+      </span>
+    </span>
+  );
+}
+
+export function Metric({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone?: "danger" | "success";
+}) {
   return (
     <div className={styles.metric}>
-      <span className={styles.label}>{label}</span>
-      <strong>{value}</strong>
+      <span className={styles.muted}>{label}</span>
+      <strong className={tone ? styles[tone] : ""}>{value}</strong>
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* People & Accounts tab                                              */
-/* ------------------------------------------------------------------ */
+export function Alerts({ errors, warnings }: { errors: string[]; warnings: string[] }) {
+  if (!errors.length && !warnings.length) return null;
+  return (
+    <div className={styles.stackTight}>
+      {errors.map((e) => (
+        <div key={e} className="alert alert--danger" role="alert">
+          {e}
+        </div>
+      ))}
+      {warnings.map((w) => (
+        <div key={w} className="alert alert--warning" role="status">
+          {w}
+        </div>
+      ))}
+    </div>
+  );
+}
 
-function PeopleTab({
-  data,
-  update,
-}: {
-  data: AppData;
-  update: (fn: (d: AppData) => AppData) => void;
-}) {
-  const [name, setName] = useState("");
+/* --------------------------- Applications -------------------------- */
 
-  const addPerson = () => {
-    if (!name.trim()) return;
-    update((d) => ({
-      ...d,
-      people: [...d.people, { id: uid("p"), name: name.trim(), active: true }],
+function ApplicationsTab({ state, update }: { state: IpoStoreState; update: Update }) {
+  const [personId, setPersonId] = useState("");
+  const [brokerId, setBrokerId] = useState("");
+  const [bankId, setBankId] = useState("");
+  const [ipoId, setIpoId] = useState("");
+  const [quotaId, setQuotaId] = useState("");
+  const [lots, setLots] = useState(1);
+  const [statusMsg, setStatusMsg] = useState("");
+
+  const person = state.people.find((p) => p.id === personId);
+  const brokers = state.brokers.filter((b) => b.personId === personId);
+  const broker = brokers.find((b) => b.id === brokerId);
+  const ownBanks = state.banks.filter((b) => b.personId === personId);
+  const otherBanks = state.banks.filter((b) => b.personId !== personId);
+  const bank = state.banks.find((b) => b.id === bankId);
+  const ipo = state.ipos.find((i) => i.id === ipoId);
+  const quota = ipo?.quotas.find((q) => q.id === quotaId);
+
+  useEffect(() => {
+    setBrokerId(brokers[0]?.id ?? "");
+    setBankId(ownBanks[0]?.id ?? "");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [personId]);
+
+  useEffect(() => {
+    const q = ipo?.quotas[0];
+    setQuotaId(q?.id ?? "");
+    setLots(q?.minLots ?? 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ipoId]);
+
+  const validation =
+    person && broker && bank && ipo && quota
+      ? validateNewApplication({ person, bank, broker, ipo, quota, lots, existingApps: state.applications })
+      : null;
+
+  const save = (status: ApplicationStatus) => {
+    if (!ipo || !validation || validation.errors.length) return;
+    update((s) => ({
+      ...s,
+      applications: [
+        ...s.applications,
+        buildApplication(
+          { personId, bankAccountId: bankId, brokerAccountId: brokerId, ipoId, quotaId, lots, status },
+          ipo,
+        ),
+      ],
     }));
-    setName("");
   };
-  const removePerson = (id: string) =>
-    update((d) => ({
-      ...d,
-      people: d.people.filter((p) => p.id !== id),
-      accounts: d.accounts.filter((a) => a.personId !== id),
+
+  const changeStatus = (appId: string, status: ApplicationStatus) => {
+    const app = state.applications.find((a) => a.id === appId);
+    const appBank = state.banks.find((b) => b.id === app?.bankAccountId);
+    if (!app || !appBank) return;
+    const becomesActive =
+      ACTIVE_MANDATE_STATUSES.includes(status) && !ACTIVE_MANDATE_STATUSES.includes(app.status);
+    if (becomesActive && getBankUtilization(appBank, state.applications).mandateLimitReached) {
+      setStatusMsg(
+        `${appBank.bankName} (${appBank.upiId}) already has ${MAX_MANDATES_PER_BANK} active mandates. Free one first.`,
+      );
+      return;
+    }
+    setStatusMsg("");
+    update((s) => ({
+      ...s,
+      applications: s.applications.map((a) => (a.id === appId ? { ...a, status } : a)),
     }));
+  };
+
+  const missing = !state.people.length
+    ? "Add a person in Accounts first."
+    : !state.ipos.length
+      ? "Add an IPO in the IPOs tab first."
+      : "";
 
   return (
     <div className={styles.stack}>
-      <section className={styles.card}>
-        <strong>Add person</strong>
-        <div className={styles.row} style={{ marginTop: "0.5rem" }}>
-          <input
-            className={styles.input}
-            placeholder="Name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && addPerson()}
-          />
-          <button className={styles.btnPrimary} onClick={addPerson}>
-            Add
-          </button>
-        </div>
-      </section>
+      <div className={styles.card}>
+        <strong>New application</strong>
+        {missing ? (
+          <p className={styles.muted}>{missing}</p>
+        ) : (
+          <>
+            <div className={styles.formGrid}>
+              <Field label="1. Person">
+                <select className={styles.input} value={personId} onChange={(e) => setPersonId(e.target.value)}>
+                  <option value="">Select…</option>
+                  {state.people.filter((p) => p.isActive).map((p) => (
+                    <option key={p.id} value={p.id}>{p.name}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="2. Broker">
+                <select className={styles.input} value={brokerId} onChange={(e) => setBrokerId(e.target.value)} disabled={!person}>
+                  {!brokers.length && <option value="">No broker for this person</option>}
+                  {brokers.map((b) => (
+                    <option key={b.id} value={b.id}>{b.brokerName}{b.clientCode ? ` · ${b.clientCode}` : ""}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="3. Bank (UPI)">
+                <select className={styles.input} value={bankId} onChange={(e) => setBankId(e.target.value)} disabled={!person}>
+                  <option value="">Select…</option>
+                  {ownBanks.length > 0 && (
+                    <optgroup label="Own accounts">
+                      {ownBanks.map((b) => (
+                        <option key={b.id} value={b.id}>{b.bankName} · {b.upiId}</option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {otherBanks.length > 0 && (
+                    <optgroup label="Other people (third-party)">
+                      {otherBanks.map((b) => (
+                        <option key={b.id} value={b.id}>{b.bankName} · {b.upiId}</option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              </Field>
+              <Field label="4. IPO">
+                <select className={styles.input} value={ipoId} onChange={(e) => setIpoId(e.target.value)}>
+                  <option value="">Select…</option>
+                  {state.ipos.map((i) => (
+                    <option key={i.id} value={i.id}>{i.name}{i.isOpen ? "" : " (closed)"}</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="5. Quota">
+                <select
+                  className={styles.input}
+                  value={quotaId}
+                  onChange={(e) => {
+                    setQuotaId(e.target.value);
+                    setLots(ipo?.quotas.find((q) => q.id === e.target.value)?.minLots ?? 1);
+                  }}
+                  disabled={!ipo}
+                >
+                  {ipo?.quotas.map((q) => (
+                    <option key={q.id} value={q.id}>{q.name} ({q.minLots}–{q.maxLots} lots)</option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="6. Lots">
+                <input
+                  className={styles.input}
+                  type="number"
+                  min={1}
+                  value={lots}
+                  onChange={(e) => setLots(Math.max(1, Number(e.target.value) || 1))}
+                  disabled={!quota}
+                />
+              </Field>
+            </div>
 
-      {data.people.map((person) => (
-        <PersonCard
-          key={person.id}
-          person={person}
-          data={data}
-          update={update}
-          onRemove={() => removePerson(person.id)}
-        />
-      ))}
-      {data.people.length === 0 && (
-        <p className={styles.muted}>No people yet.</p>
+            {ipo && quota && (
+              <p className={styles.calc}>
+                {lots} lot × {ipo.lotSize} shares = <strong>{lots * ipo.lotSize} shares</strong> ·{" "}
+                {lots} × {formatINR(lotCost(ipo))} = <strong>{formatINR(lots * lotCost(ipo))}</strong>
+              </p>
+            )}
+
+            {validation && <Alerts {...validation} />}
+
+            <div className={styles.row}>
+              <button className={styles.btn} disabled={!validation || validation.errors.length > 0} onClick={() => save("DRAFT")}>
+                Save as Draft
+              </button>
+              <button className={styles.btnPrimary} disabled={!validation || validation.errors.length > 0} onClick={() => save("APPLIED")}>
+                Save as Applied
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+
+      {statusMsg && <div className="alert alert--danger">{statusMsg}</div>}
+
+      {state.applications.length === 0 ? (
+        <p className={styles.muted}>No applications yet.</p>
+      ) : (
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Person</th>
+                <th>IPO · Quota</th>
+                <th>Lots</th>
+                <th>Shares</th>
+                <th>Amount</th>
+                <th>Bank / Broker</th>
+                <th>Status</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {state.applications.map((a) => {
+                const i = state.ipos.find((x) => x.id === a.ipoId);
+                const b = state.banks.find((x) => x.id === a.bankAccountId);
+                return (
+                  <tr key={a.id}>
+                    <td>{state.people.find((p) => p.id === a.personId)?.name ?? "—"}</td>
+                    <td>
+                      {i?.name ?? "—"}
+                      <div className={styles.muted}>{i?.quotas.find((q) => q.id === a.quotaId)?.name}</div>
+                    </td>
+                    <td>{a.lots}</td>
+                    <td>{a.shares}</td>
+                    <td>{formatINR(a.amount)}</td>
+                    <td>
+                      {b?.upiId ?? "—"}
+                      <div className={styles.muted}>
+                        {state.brokers.find((x) => x.id === a.brokerAccountId)?.brokerName}
+                      </div>
+                    </td>
+                    <td>
+                      <select
+                        className={styles.input}
+                        value={a.status}
+                        onChange={(e) => changeStatus(a.id, e.target.value as ApplicationStatus)}
+                        aria-label="Status"
+                      >
+                        {STATUS_ORDER.map((st) => (
+                          <option key={st} value={st}>{STATUS_LABELS[st]}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <button
+                        className={styles.btnDanger}
+                        onClick={() =>
+                          update((s) => ({ ...s, applications: s.applications.filter((x) => x.id !== a.id) }))
+                        }
+                        aria-label="Delete application"
+                      >
+                        ✕
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
 }
 
-function PersonCard({
-  person,
-  data,
-  update,
-  onRemove,
-}: {
-  person: Person;
-  data: AppData;
-  update: (fn: (d: AppData) => AppData) => void;
-  onRemove: () => void;
-}) {
-  const accounts = data.accounts.filter((a) => a.personId === person.id);
-  const [form, setForm] = useState({
-    bank: "",
-    broker: "",
-    availableFunds: "",
-  });
-
-  const addAccount = () => {
-    if (!form.bank.trim() || !form.broker.trim()) return;
-    update((d) => ({
-      ...d,
-      accounts: [
-        ...d.accounts,
-        {
-          id: uid("acc"),
-          personId: person.id,
-          bank: form.bank.trim(),
-          broker: form.broker.trim(),
-          availableFunds: Number(form.availableFunds) || 0,
-          active: true,
-        },
-      ],
-    }));
-    setForm({ bank: "", broker: "", availableFunds: "" });
-  };
-  const setFunds = (id: string, val: number) =>
-    update((d) => ({
-      ...d,
-      accounts: d.accounts.map((a) =>
-        a.id === id ? { ...a, availableFunds: val } : a,
-      ),
-    }));
-  const removeAccount = (id: string) =>
-    update((d) => ({
-      ...d,
-      accounts: d.accounts.filter((a) => a.id !== id),
-      applications: d.applications.filter((ap) => ap.accountId !== id),
-    }));
-
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <section className={styles.card}>
-      <div className={styles.header}>
-        <strong>{person.name}</strong>
-        <button className={styles.btnDanger} onClick={onRemove}>
-          Delete person
-        </button>
-      </div>
-      {accounts.map((a) => (
-        <div
-          key={a.id}
-          className={styles.row}
-          style={{ alignItems: "center", marginTop: "0.5rem" }}
-        >
-          <span>
-            {a.bank} → {a.broker}
-          </span>
-          <input
-            className={styles.input}
-            style={{ width: 120 }}
-            type="number"
-            value={a.availableFunds}
-            onChange={(e) => setFunds(a.id, Number(e.target.value) || 0)}
-          />
-          <span className={styles.muted}>{fmt(a.availableFunds)}</span>
-          <button
-            className={styles.btnDanger}
-            style={{ marginLeft: "auto" }}
-            onClick={() => removeAccount(a.id)}
-          >
-            Remove
-          </button>
-        </div>
-      ))}
-      <div
-        className={styles.row}
-        style={{ marginTop: "0.5rem", alignItems: "flex-end" }}
-      >
-        <input
-          className={styles.input}
-          style={{ width: 110 }}
-          placeholder="Bank"
-          value={form.bank}
-          onChange={(e) => setForm({ ...form, bank: e.target.value })}
-        />
-        <input
-          className={styles.input}
-          style={{ width: 110 }}
-          placeholder="Broker"
-          value={form.broker}
-          onChange={(e) => setForm({ ...form, broker: e.target.value })}
-        />
-        <input
-          className={styles.input}
-          style={{ width: 120 }}
-          type="number"
-          placeholder="Funds"
-          value={form.availableFunds}
-          onChange={(e) => setForm({ ...form, availableFunds: e.target.value })}
-        />
-        <button className={styles.btn} onClick={addAccount}>
-          Add account
-        </button>
-      </div>
-    </section>
+    <label className={styles.field}>
+      <span className={styles.muted}>{label}</span>
+      {children}
+    </label>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* IPOs tab                                                           */
-/* ------------------------------------------------------------------ */
+/* ------------------------------- IPOs ------------------------------ */
 
-function IposTab({
-  data,
-  update,
-}: {
-  data: AppData;
-  update: (fn: (d: AppData) => AppData) => void;
-}) {
-  const [form, setForm] = useState({ name: "", price: "", lotSize: "" });
-  const [quotas, setQuotas] = useState<Quota[]>([
-    {
-      id: uid("q"),
-      name: "Small",
-      minLots: 1,
-      maxLots: 13,
-      eligibility: "eligible",
-    },
-    {
-      id: uid("q"),
-      name: "SHNI",
-      minLots: 14,
-      maxLots: 67,
-      eligibility: "eligible",
-    },
-  ]);
+function IposTab({ state, update }: { state: IpoStoreState; update: Update }) {
+  const [name, setName] = useState("");
+  const [price, setPrice] = useState(0);
+  const [lotSize, setLotSize] = useState(0);
+  const [openDate, setOpenDate] = useState("");
+  const [closeDate, setCloseDate] = useState("");
+  const preview = generateUpiQuotas(price, lotSize);
+  const cost = price * lotSize;
 
-  const addIpo = () => {
-    if (!form.name.trim() || !form.price || !form.lotSize) return;
-    update((d) => ({
-      ...d,
+  const add = () => {
+    update((s) => ({
+      ...s,
       ipos: [
-        ...d.ipos,
-        {
-          id: uid("ipo"),
-          name: form.name.trim(),
-          price: Number(form.price),
-          lotSize: Number(form.lotSize),
-          archived: false,
-          quotas: quotas
-            .filter((q) => q.name.trim())
-            .map((q) => ({ ...q, id: uid("q") })),
-        },
+        ...s.ipos,
+        { id: uid("ipo"), name: name.trim(), price, lotSize, openDate, closeDate, isOpen: true, quotas: preview },
       ],
     }));
-    setForm({ name: "", price: "", lotSize: "" });
-    setQuotas([
-      {
-        id: uid("q"),
-        name: "Small",
-        minLots: 1,
-        maxLots: 13,
-        eligibility: "eligible",
-      },
-      {
-        id: uid("q"),
-        name: "SHNI",
-        minLots: 14,
-        maxLots: 67,
-        eligibility: "eligible",
-      },
-    ]);
+    setName("");
+    setPrice(0);
+    setLotSize(0);
+    setOpenDate("");
+    setCloseDate("");
   };
-  const removeIpo = (id: string) =>
-    update((d) => ({
-      ...d,
-      ipos: d.ipos.filter((i) => i.id !== id),
-      applications: d.applications.filter((a) => a.ipoId !== id),
-    }));
-  const toggleArchive = (id: string) =>
-    update((d) => ({
-      ...d,
-      ipos: d.ipos.map((i) =>
-        i.id === id ? { ...i, archived: !i.archived } : i,
-      ),
-    }));
+
+  const patchIpo = (id: string, fn: (i: IPO) => IPO) =>
+    update((s) => ({ ...s, ipos: s.ipos.map((i) => (i.id === id ? fn(i) : i)) }));
 
   return (
     <div className={styles.stack}>
-      <section className={styles.card}>
+      <div className={styles.card}>
         <strong>Add IPO</strong>
-        <div className={styles.row} style={{ marginTop: "0.5rem" }}>
-          <input
-            className={styles.input}
-            style={{ width: 130 }}
-            placeholder="Name"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-          />
-          <input
-            className={styles.input}
-            style={{ width: 110 }}
-            type="number"
-            placeholder="Price ₹"
-            value={form.price}
-            onChange={(e) => setForm({ ...form, price: e.target.value })}
-          />
-          <input
-            className={styles.input}
-            style={{ width: 90 }}
-            type="number"
-            placeholder="Lot size"
-            value={form.lotSize}
-            onChange={(e) => setForm({ ...form, lotSize: e.target.value })}
-          />
+        <div className={styles.formGrid}>
+          <Field label="Name">
+            <input className={styles.input} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Lumino" />
+          </Field>
+          <Field label="Price (₹, upper band)">
+            <input className={styles.input} type="number" min={0} value={price || ""} onChange={(e) => setPrice(Number(e.target.value))} />
+          </Field>
+          <Field label="Lot size (shares)">
+            <input className={styles.input} type="number" min={0} value={lotSize || ""} onChange={(e) => setLotSize(Number(e.target.value))} />
+          </Field>
+          <Field label="Open date">
+            <input className={styles.input} type="date" value={openDate} onChange={(e) => setOpenDate(e.target.value)} />
+          </Field>
+          <Field label="Close date">
+            <input className={styles.input} type="date" value={closeDate} onChange={(e) => setCloseDate(e.target.value)} />
+          </Field>
         </div>
-        <div className={styles.muted} style={{ margin: "0.5rem 0 0.25rem" }}>
-          Quotas
-        </div>
-        {quotas.map((q, idx) => (
-          <div
-            key={q.id}
-            className={styles.row}
-            style={{ marginBottom: "0.25rem" }}
-          >
-            <input
-              className={styles.input}
-              style={{ width: 120 }}
-              placeholder="Quota"
-              value={q.name}
-              onChange={(e) =>
-                setQuotas((qs) =>
-                  qs.map((x, i) =>
-                    i === idx ? { ...x, name: e.target.value } : x,
-                  ),
-                )
-              }
-            />
-            <input
-              className={styles.input}
-              style={{ width: 80 }}
-              type="number"
-              placeholder="min"
-              value={q.minLots}
-              onChange={(e) =>
-                setQuotas((qs) =>
-                  qs.map((x, i) =>
-                    i === idx
-                      ? { ...x, minLots: Number(e.target.value) || 0 }
-                      : x,
-                  ),
-                )
-              }
-            />
-            <input
-              className={styles.input}
-              style={{ width: 80 }}
-              type="number"
-              placeholder="max"
-              value={q.maxLots}
-              onChange={(e) =>
-                setQuotas((qs) =>
-                  qs.map((x, i) =>
-                    i === idx
-                      ? { ...x, maxLots: Number(e.target.value) || 0 }
-                      : x,
-                  ),
-                )
-              }
-            />
-            <button
-              className={styles.btnDanger}
-              onClick={() => setQuotas((qs) => qs.filter((_, i) => i !== idx))}
-            >
-              ✕
-            </button>
-          </div>
-        ))}
-        <div className={styles.row} style={{ marginTop: "0.25rem" }}>
-          <button
-            className={styles.btn}
-            onClick={() =>
-              setQuotas((q) => [
-                ...q,
-                {
-                  id: uid("q"),
-                  name: "",
-                  minLots: 1,
-                  maxLots: 0,
-                  eligibility: "eligible",
-                },
-              ])
-            }
-          >
-            + Quota
-          </button>
-          <button className={styles.btnPrimary} onClick={addIpo}>
-            Save IPO
-          </button>
-        </div>
-      </section>
-
-      {data.ipos.map((ipo) => (
-        <section key={ipo.id} className={styles.card}>
-          <div className={styles.header}>
-            <strong>
-              {ipo.name}{" "}
-              {ipo.archived && <span className={styles.badge}>archived</span>}
-            </strong>
-            <div className={styles.row}>
-              <button
-                className={styles.btn}
-                onClick={() => toggleArchive(ipo.id)}
-              >
-                {ipo.archived ? "Reopen" : "Archive"}
-              </button>
-              <button
-                className={styles.btnDanger}
-                onClick={() => removeIpo(ipo.id)}
-              >
-                Delete
-              </button>
-            </div>
-          </div>
-          <div className={styles.muted} style={{ marginTop: "0.25rem" }}>
-            {fmt(ipo.price)} × {ipo.lotSize} = {fmt(ipo.price * ipo.lotSize)} /
-            lot
-          </div>
-          <div className={styles.chips}>
-            {ipo.quotas.map((q) => (
-              <span key={q.id} className={styles.badge}>
-                {q.name}: {q.minLots}-{q.maxLots || "∞"} lots
-              </span>
-            ))}
-          </div>
-        </section>
-      ))}
-      {data.ipos.length === 0 && <p className={styles.muted}>No IPOs yet.</p>}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Applications tab                                                   */
-/* ------------------------------------------------------------------ */
-
-function ApplicationsTab({
-  data,
-  update,
-}: {
-  data: AppData;
-  update: (fn: (d: AppData) => AppData) => void;
-}) {
-  const removeApp = (id: string) =>
-    update((d) => ({
-      ...d,
-      applications: d.applications.filter((a) => a.id !== id),
-    }));
-  const setStatus = (id: string, status: ApplicationStatus) =>
-    update((d) => ({
-      ...d,
-      applications: d.applications.map((a) =>
-        a.id === id ? { ...a, status } : a,
-      ),
-    }));
-
-  const total = data.applications.reduce((s, a) => s + a.amount, 0);
-
-  return (
-    <div className={styles.stack}>
-      <section className={styles.card}>
-        <div className={styles.header}>
-          <strong>Applications ({data.applications.length})</strong>
-          <span className={styles.badge}>Total: {fmt(total)}</span>
-        </div>
-        {data.applications.length === 0 ? (
-          <p className={styles.muted}>
-            No applications. Use the Optimizer and click “Use this plan”.
+        {cost > 0 && (
+          <p className={styles.calc}>
+            1 lot = {formatINR(cost)} →{" "}
+            {preview.length
+              ? preview.map((q) => `${q.name}: ${q.minLots}–${q.maxLots} lots`).join(" · ")
+              : `one lot exceeds the ${formatINR(UPI_MAX_LIMIT)} UPI limit`}
           </p>
-        ) : (
-          <div style={{ overflowX: "auto" }}>
+        )}
+        <button className={styles.btnPrimary} disabled={!name.trim() || !preview.length} onClick={add}>
+          Add IPO
+        </button>
+      </div>
+
+      {state.ipos.length === 0 && <p className={styles.muted}>No IPOs yet.</p>}
+      {state.ipos.map((ipo) => {
+        const appCount = state.applications.filter((a) => a.ipoId === ipo.id).length;
+        const missingSpecial = (["Shareholder", "Employee"] as const).filter(
+          (n) => !ipo.quotas.some((q) => q.id === n.toLowerCase()),
+        );
+        return (
+          <div key={ipo.id} className={styles.card}>
+            <div className={styles.rowBetween}>
+              <div>
+                <strong>{ipo.name}</strong>{" "}
+                <span className={styles.muted}>
+                  {formatINR(ipo.price)} × {ipo.lotSize} = {formatINR(lotCost(ipo))}/lot
+                  {ipo.openDate && ` · ${ipo.openDate} → ${ipo.closeDate || "?"}`}
+                </span>
+              </div>
+              <div className={styles.row}>
+                <label className={styles.inline}>
+                  <input
+                    type="checkbox"
+                    checked={ipo.isOpen}
+                    onChange={(e) => patchIpo(ipo.id, (i) => ({ ...i, isOpen: e.target.checked }))}
+                  />
+                  Open
+                </label>
+                <button
+                  className={styles.btnDanger}
+                  onClick={() =>
+                    (!appCount || confirm(`Delete ${ipo.name} and its ${appCount} application(s)?`)) &&
+                    update((s) => ({
+                      ...s,
+                      ipos: s.ipos.filter((i) => i.id !== ipo.id),
+                      applications: s.applications.filter((a) => a.ipoId !== ipo.id),
+                    }))
+                  }
+                >
+                  Delete
+                </button>
+              </div>
+            </div>
             <table className={styles.table}>
               <thead>
                 <tr>
-                  <th>Person</th>
-                  <th>Account</th>
-                  <th>IPO</th>
                   <th>Quota</th>
-                  <th style={{ textAlign: "right" }}>Lots</th>
-                  <th style={{ textAlign: "right" }}>Amount</th>
-                  <th>Status</th>
-                  <th></th>
+                  <th>Min lots</th>
+                  <th>Max lots</th>
+                  <th>Amount range</th>
                 </tr>
               </thead>
               <tbody>
-                {data.applications.map((app) => {
-                  const acc = data.accounts.find((a) => a.id === app.accountId);
-                  const p = data.people.find((x) => x.id === acc?.personId);
-                  const ipo = data.ipos.find((x) => x.id === app.ipoId);
-                  const q = ipo?.quotas.find((x) => x.id === app.quotaId);
-                  return (
-                    <tr key={app.id}>
-                      <td>{p?.name}</td>
-                      <td>
-                        {acc?.bank}/{acc?.broker}
-                      </td>
-                      <td>{ipo?.name}</td>
-                      <td>{q?.name}</td>
-                      <td style={{ textAlign: "right" }}>{app.lots}</td>
-                      <td style={{ textAlign: "right" }}>{fmt(app.amount)}</td>
-                      <td>
-                        <select
-                          className={styles.input}
-                          value={app.status}
+                {ipo.quotas.map((q) => (
+                  <tr key={q.id}>
+                    <td>{q.name}</td>
+                    {(["minLots", "maxLots"] as const).map((k) => (
+                      <td key={k}>
+                        <input
+                          className={`${styles.input} ${styles.narrow}`}
+                          type="number"
+                          min={1}
+                          value={q[k]}
                           onChange={(e) =>
-                            setStatus(
-                              app.id,
-                              e.target.value as ApplicationStatus,
-                            )
+                            patchIpo(ipo.id, (i) => ({
+                              ...i,
+                              quotas: i.quotas.map((x) =>
+                                x.id === q.id ? { ...x, [k]: Math.max(1, Number(e.target.value) || 1) } : x,
+                              ),
+                            }))
                           }
-                        >
-                          {(
-                            Object.keys(STATUS_LABELS) as ApplicationStatus[]
-                          ).map((s) => (
-                            <option key={s} value={s}>
-                              {STATUS_LABELS[s]}
-                            </option>
-                          ))}
-                        </select>
+                        />
                       </td>
-                      <td>
-                        <button
-                          className={styles.btnDanger}
-                          onClick={() => removeApp(app.id)}
-                        >
-                          ✕
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
+                    ))}
+                    <td>
+                      {formatINR(q.minLots * lotCost(ipo))} – {formatINR(q.maxLots * lotCost(ipo))}
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
+            {missingSpecial.length > 0 && (
+              <div className={styles.row}>
+                {missingSpecial.map((n) => (
+                  <button
+                    key={n}
+                    className={styles.btn}
+                    onClick={() => {
+                      const q = generateSpecialQuota(n, ipo.price, ipo.lotSize);
+                      if (q) patchIpo(ipo.id, (i) => ({ ...i, quotas: [...i.quotas, q] }));
+                    }}
+                  >
+                    + {n} quota
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        )}
-      </section>
+        );
+      })}
     </div>
   );
 }
 
-/* ------------------------------------------------------------------ */
-/* Export (BrowserOnly guards localStorage/window during SSR)         */
-/* ------------------------------------------------------------------ */
+/* ----------------------------- Accounts ---------------------------- */
 
-export default function IPOPlanner() {
+function AccountsTab({ state, update }: { state: IpoStoreState; update: Update }) {
+  const [personName, setPersonName] = useState("");
+  const [bankPerson, setBankPerson] = useState("");
+  const [bankCode, setBankCode] = useState(VALIDATED_SCSB_BANKS[0].code);
+  const [upiId, setUpiId] = useState("");
+  const [funds, setFunds] = useState(0);
+  const [brokerPerson, setBrokerPerson] = useState("");
+  const [brokerName, setBrokerName] = useState("");
+  const [clientCode, setClientCode] = useState("");
+
+  const scsb = VALIDATED_SCSB_BANKS.find((b) => b.code === bankCode)!;
+  const upiApp = upiId.includes("@") ? findUpiIpoApp(upiId) : undefined;
+  const nameOf = (id: string) => state.people.find((p) => p.id === id)?.name ?? "—";
+
+  const removePerson = (id: string) => {
+    const bankIds = state.banks.filter((b) => b.personId === id).map((b) => b.id);
+    const linked = state.applications.filter((a) => a.personId === id || bankIds.includes(a.bankAccountId)).length;
+    if (!confirm(`Delete ${nameOf(id)}, their banks, brokers and ${linked} linked application(s)?`)) return;
+    update((s) => ({
+      people: s.people.filter((p) => p.id !== id),
+      banks: s.banks.filter((b) => b.personId !== id),
+      brokers: s.brokers.filter((b) => b.personId !== id),
+      ipos: s.ipos,
+      applications: s.applications.filter((a) => a.personId !== id && !bankIds.includes(a.bankAccountId)),
+    }));
+  };
+
+  const personSelect = (value: string, set: (v: string) => void) => (
+    <select className={styles.input} value={value} onChange={(e) => set(e.target.value)}>
+      <option value="">Select…</option>
+      {state.people.map((p) => (
+        <option key={p.id} value={p.id}>{p.name}</option>
+      ))}
+    </select>
+  );
+
   return (
-    <BrowserOnly
-      fallback={<div className={styles.shell}>Loading planner…</div>}
-    >
-      {() => <Planner />}
+    <div className={styles.stack}>
+      <div className={styles.card}>
+        <strong>People</strong>
+        <div className={styles.row}>
+          <input className={styles.input} value={personName} onChange={(e) => setPersonName(e.target.value)} placeholder="Name" />
+          <button
+            className={styles.btnPrimary}
+            disabled={!personName.trim()}
+            onClick={() => {
+              update((s) => ({ ...s, people: [...s.people, { id: uid("p"), name: personName.trim(), isActive: true }] }));
+              setPersonName("");
+            }}
+          >
+            Add person
+          </button>
+        </div>
+        <ul className={styles.list}>
+          {state.people.map((p) => (
+            <li key={p.id} className={p.isActive ? "" : styles.dim}>
+              <span>{p.name}</span>
+              <span className={styles.row}>
+                <ActiveToggle
+                  checked={p.isActive}
+                  onChange={(v) => update((s) => ({ ...s, people: s.people.map((x) => (x.id === p.id ? { ...x, isActive: v } : x)) }))}
+                />
+                <button className={styles.btnDanger} onClick={() => removePerson(p.id)} aria-label={`Delete ${p.name}`}>✕</button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className={styles.card}>
+        <strong>Bank accounts (SCSB + UPI)</strong>
+        <div className={styles.formGrid}>
+          <Field label="Owner">{personSelect(bankPerson, setBankPerson)}</Field>
+          <Field label={`Bank (NPCI live on IPO · ${VALIDATED_SCSB_BANKS.length})`}>
+            <select className={styles.input} value={bankCode} onChange={(e) => setBankCode(e.target.value)}>
+              {VALIDATED_SCSB_BANKS.map((b) => (
+                <option key={b.code} value={b.code}>{b.name} ({b.code})</option>
+              ))}
+            </select>
+          </Field>
+          <Field label="UPI ID">
+            <input className={styles.input} value={upiId} onChange={(e) => setUpiId(e.target.value)} placeholder="name@okaxis" list="ipo-upi-handles" />
+            <datalist id="ipo-upi-handles">
+              {UPI_IPO_APPS.flatMap((a) => a.handles.map((h) => <option key={h} value={`${upiId.split("@")[0] || "name"}${h}`}>{a.app}</option>))}
+            </datalist>
+          </Field>
+          <Field label="Available funds (₹)">
+            <input className={styles.input} type="number" min={0} value={funds || ""} onChange={(e) => setFunds(Number(e.target.value))} />
+          </Field>
+        </div>
+        {upiId.includes("@") &&
+          (upiApp ? (
+            <div className={styles.muted}>✓ {upiApp.app}: live on IPO (NPCI)</div>
+          ) : (
+            <div className="alert alert--warning">
+              {upiHandle(upiId)} is not on NPCI&apos;s list of UPI apps live on IPO. IPO mandates may not reach this ID.
+            </div>
+          ))}
+        <button
+          className={styles.btnPrimary}
+          disabled={!bankPerson || !upiId.includes("@")}
+          onClick={() => {
+            update((s) => ({
+              ...s,
+              banks: [
+                ...s.banks,
+                { id: uid("b"), personId: bankPerson, bankCode, bankName: scsb.name, upiId: upiId.trim(), availableFunds: funds, isActive: true },
+              ],
+            }));
+            setUpiId("");
+            setFunds(0);
+          }}
+        >
+          Add bank
+        </button>
+        <ul className={styles.list}>
+          {state.banks.map((b) => (
+            <li key={b.id} className={b.isActive ? "" : styles.dim}>
+              <span>
+                {nameOf(b.personId)} · {b.bankName} · {b.upiId}
+              </span>
+              <span className={styles.row}>
+                <input
+                  className={`${styles.input} ${styles.narrow}`}
+                  type="number"
+                  min={0}
+                  value={b.availableFunds}
+                  aria-label="Available funds"
+                  onChange={(e) =>
+                    update((s) => ({
+                      ...s,
+                      banks: s.banks.map((x) => (x.id === b.id ? { ...x, availableFunds: Number(e.target.value) || 0 } : x)),
+                    }))
+                  }
+                />
+                <ActiveToggle
+                  checked={b.isActive}
+                  onChange={(v) => update((s) => ({ ...s, banks: s.banks.map((x) => (x.id === b.id ? { ...x, isActive: v } : x)) }))}
+                />
+                <button
+                  className={styles.btnDanger}
+                  aria-label="Delete bank"
+                  onClick={() =>
+                    update((s) => ({
+                      ...s,
+                      banks: s.banks.filter((x) => x.id !== b.id),
+                      applications: s.applications.filter((a) => a.bankAccountId !== b.id),
+                    }))
+                  }
+                >
+                  ✕
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className={styles.card}>
+        <strong>Brokers</strong>
+        <div className={styles.formGrid}>
+          <Field label="Owner">{personSelect(brokerPerson, setBrokerPerson)}</Field>
+          <Field label="Broker">
+            <input className={styles.input} value={brokerName} onChange={(e) => setBrokerName(e.target.value)} placeholder="Zerodha, Groww, Jainam…" list="ipo-brokers" />
+            <datalist id="ipo-brokers">
+              {["Zerodha", "Groww", "Jainam", "Upstox", "Angel One", "ICICI Direct"].map((n) => (
+                <option key={n} value={n} />
+              ))}
+            </datalist>
+          </Field>
+          <Field label="Client code (optional)">
+            <input className={styles.input} value={clientCode} onChange={(e) => setClientCode(e.target.value)} />
+          </Field>
+        </div>
+        <button
+          className={styles.btnPrimary}
+          disabled={!brokerPerson || !brokerName.trim()}
+          onClick={() => {
+            update((s) => ({
+              ...s,
+              brokers: [
+                ...s.brokers,
+                { id: uid("k"), personId: brokerPerson, brokerName: brokerName.trim(), clientCode: clientCode.trim() || undefined, isActive: true },
+              ],
+            }));
+            setBrokerName("");
+            setClientCode("");
+          }}
+        >
+          Add broker
+        </button>
+        <ul className={styles.list}>
+          {state.brokers.map((b) => (
+            <li key={b.id} className={b.isActive ? "" : styles.dim}>
+              <span>
+                {nameOf(b.personId)} · {b.brokerName}
+                {b.clientCode ? ` · ${b.clientCode}` : ""}
+              </span>
+              <span className={styles.row}>
+                <ActiveToggle
+                  checked={b.isActive}
+                  onChange={(v) => update((s) => ({ ...s, brokers: s.brokers.map((x) => (x.id === b.id ? { ...x, isActive: v } : x)) }))}
+                />
+                <button
+                  className={styles.btnDanger}
+                  aria-label="Delete broker"
+                  onClick={() =>
+                    update((s) => ({
+                      ...s,
+                      brokers: s.brokers.filter((x) => x.id !== b.id),
+                      applications: s.applications.filter((a) => a.brokerAccountId !== b.id),
+                    }))
+                  }
+                >
+                  ✕
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function ActiveToggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className={styles.inline}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      Active
+    </label>
+  );
+}
+
+export default function IPOPlanner(props: PlannerProps) {
+  return (
+    <BrowserOnly fallback={<div>Loading planner…</div>}>
+      {() => <Planner {...props} />}
     </BrowserOnly>
   );
 }
