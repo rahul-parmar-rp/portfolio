@@ -17,6 +17,8 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : AppCompatActivity() {
 
@@ -132,7 +134,16 @@ class MainActivity : AppCompatActivity() {
         listOf(title, statusView, discoverBtn, connectBtn, msgInput, sendBtn, logView)
             .forEach(root::addView)
 
-        setContentView(ScrollView(this).apply { addView(root) })
+        val scroll = ScrollView(this).apply {
+            clipToPadding = false
+            addView(root)
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, windowInsets ->
+            val bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            windowInsets
+        }
+        setContentView(scroll)
     }
 
     private fun requestP2pPermissions() {

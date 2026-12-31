@@ -10,6 +10,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 
 class MainActivity : AppCompatActivity() {
 
@@ -114,6 +116,15 @@ class MainActivity : AppCompatActivity() {
             screenDumpView
         ).forEach(container::addView)
 
-        setContentView(ScrollView(this).apply { addView(container) })
+        val scroll = ScrollView(this).apply {
+            clipToPadding = false
+            addView(container)
+        }
+        ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, windowInsets ->
+            val bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            windowInsets
+        }
+        setContentView(scroll)
     }
 }

@@ -14,6 +14,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import kotlin.random.Random
 
 class AlarmRingActivity : AppCompatActivity() {
@@ -84,6 +86,11 @@ class AlarmRingActivity : AppCompatActivity() {
 
         root.addView(dismissBtn)
         root.addView(snoozeBtn)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { view, windowInsets ->
+            val bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.setPadding(48 + bars.left, 80 + bars.top, 48 + bars.right, 48 + bars.bottom)
+            windowInsets
+        }
         setContentView(root)
     }
 
