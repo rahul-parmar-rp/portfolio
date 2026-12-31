@@ -1,0 +1,20 @@
+---
+title: Push-up Counter
+description: Offline nose-tap and keyboard push-up counter with set targets, automatic rest timer, audio cues, and local streak tracking.
+sidebar_position: 6
+slug: /tools/pushup-counter
+---
+
+import PushupCounter from "@site/src/components/pushup-counter";
+
+# Push-up Counter
+
+A zero-distraction, offline push-up counter built for quick daily workouts. Put your phone on the floor beneath your chest and tap the large pad with your nose on each rep, or hit `Space` on a laptop.
+
+<PushupCounter />
+
+## Features
+
+- **Large tap pad & `Space` shortcut** — counts reps with Web Audio API beeps (a higher tone plays once you hit your set target).
+- **Automatic rest timer** — tap **Finish Set & Rest** to start a countdown chime between sets.
+- **Daily goal & streak tracking** — saved locally in `localStorage` (`pushup-counter:v1`), completely offline.

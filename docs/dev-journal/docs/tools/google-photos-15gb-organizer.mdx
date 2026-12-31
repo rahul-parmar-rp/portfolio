@@ -1,0 +1,22 @@
+---
+title: Google Photos 15 GB Slot Organizer
+description: Offline bin-packing planner to organize photo folders into free 15 GB Google Account slots without uploading anything.
+sidebar_position: 7
+slug: /tools/google-photos-15gb-organizer
+---
+
+import GooglePhotos15GbOrganizer from "@site/src/components/google-photos-15gb-organizer";
+
+# Google Photos 15 GB Slot Organizer
+
+Every free Google Account comes with **15 GB** shared across Google Photos, Drive, and Gmail. When you archive photos across multiple Google accounts by year or event, this tool uses **First-Fit Decreasing bin packing** to fit your folders into the fewest 15 GB slots while keeping a safety buffer for Gmail/Drive.
+
+<GooglePhotos15GbOrganizer />
+
+## How It Works
+
+- **Manual or Local Folder Scan**: Add folders by size, or click **Scan Local Photo Folder (Offline)** to read subfolder sizes directly in your browser (files are never uploaded).
+- **Gmail / Drive Safety Buffer**: Reserve e.g. `0.5 GB` per account so you never hit 100% quota and block incoming emails.
+- **Label Each Slot**: Assign the exact Google Account email to each slot and export the mapping as CSV or copy it to your notes.
+
+Related idea docs: [Google Photos Account Tracker](/docs/app-ideas/google-ecosystem/google-photos-account-tracker) · [Keep Profiles Photos Synced](/docs/app-ideas/google-ecosystem/keep-profiles-photos-syned).

@@ -34,11 +34,8 @@ tsconfig.tsbuildinfo
 *.tsbuildinfo
 
 # AI agent tooling (local only)
-.agent/
+# Single shared skills location (.agents/skills) read by Copilot, Codex, Gemini CLI, Antigravity, Cursor
 .agents/
-.codex/
-.gemini/
-.github/skills/
 .aider*
 
 # env

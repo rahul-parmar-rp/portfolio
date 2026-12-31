@@ -1,0 +1,24 @@
+---
+title: Account Manager by App & Website
+description: Offline directory mapping which Google Account, email, and login method is used on every app and website — without storing passwords.
+sidebar_position: 8
+slug: /tools/account-manager
+---
+
+import AccountManager from "@site/src/components/account-manager";
+
+# Account Manager by App & Website
+
+When you juggle multiple Google accounts (personal, developer, finance, photo archives, shopping), it is surprisingly easy to forget whether you signed up for a service using **Google OAuth**, **Phone OTP**, or a secondary Gmail address.
+
+This local-only directory tracks **which account owns which app** and gives you instant reverse lookup by email — while keeping actual passwords strictly inside your password manager.
+
+<AccountManager />
+
+## Security Principle
+
+:::caution Never store passwords here
+This tool is intentionally an **account-mapping index** (app -> email -> login method -> 2FA/recovery note), not a password vault. Keep secrets in Bitwarden, 1Password, or KeePassXC.
+:::
+
+Related docs: [Track Your Accounts](/docs/app-ideas/social-media-and-content/track-your-accounts) · [Google Photos 15 GB Slot Organizer](/docs/tools/google-photos-15gb-organizer).

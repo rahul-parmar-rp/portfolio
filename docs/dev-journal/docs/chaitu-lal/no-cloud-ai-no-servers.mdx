@@ -42,13 +42,56 @@ npm install @huggingface/transformers
 
 2. Create a React component
 
-```test```
+```tsx title="src/components/LocalLLM.tsx"
+import { useRef, useState } from "react";
+
+export default function LocalLLM() {
+  const generator = useRef<any>(null);
+  const [input, setInput] = useState("");
+  const [output, setOutput] = useState("");
+  const [status, setStatus] = useState("idle");
+
+  async function ask() {
+    if (!generator.current) {
+      setStatus("loading model…");
+      const { pipeline } = await import("@huggingface/transformers");
+      generator.current = await pipeline(
+        "text-generation",
+        "HuggingFaceTB/SmolLM2-135M-Instruct",
+        { device: "navigator" in globalThis && "gpu" in navigator ? "webgpu" : "wasm", dtype: "q4" },
+      );
+    }
+    setStatus("generating…");
+    const result = await generator.current(
+      [{ role: "user", content: input }],
+      { max_new_tokens: 200 },
+    );
+    setOutput(result[0].generated_text.at(-1).content);
+    setStatus("ready");
+  }
+
+  return (
+    <div>
+      <input value={input} onChange={(e) => setInput(e.target.value)} />
+      <button onClick={ask}>Ask</button>
+      <p>{status}</p>
+      <pre>{output}</pre>
+    </div>
+  );
+}
+```
 
 3. Run the React app
 
 ```bash
 npm run dev
 ```
+
+### Live demo: offline chat
+
+import LocalLLMChat from '@site/src/components/local-llm-chat';
+
+<LocalLLMChat />
 
 ### How this works
 
@@ -65,5 +108,3 @@ If you want real LLaMA models, use llama.cpp compiled to WebAssembly/WebGPU or p
 - Small models are fast but weaker.
 - Big models are slow unless GPU/WebGPU is available.
 - The first load can download a large model payload.
-
-If you want, I can help you build a chat-style UI, add WebGPU acceleration, or create an offline chatbot experience.
